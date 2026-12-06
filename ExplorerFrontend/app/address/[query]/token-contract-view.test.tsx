@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from "@jest/globals";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import TokenContractView from "./token-contract-view";
+import TokenContractView, { tabsContractData } from "./token-contract-view";
 import ReadContract from "../../components/ReadContract";
 import WriteContract from "../../components/WriteContract";
 import { classifyStoredVerification } from "../../lib/storedVerification";
@@ -124,5 +124,18 @@ describe("TokenContractView", () => {
       expect(url.startsWith(`${BROWSER_BASE}/`)).toBe(true);
       expect(url).not.toContain(SERVER_BASE);
     }
+  });
+
+  it("falls back to the page address for a record with an empty address and keeps it refused", () => {
+    const record = makeContractDataV2({ isToken: true, address: "" });
+
+    const handed = tabsContractData(
+      CHECKSUM_SPELLING,
+      record,
+      record.creatorAddress,
+    );
+
+    expect(handed.address).toBe(CHECKSUM_SPELLING);
+    expect(classifyStoredVerification(handed)).toBe("invalid-recorded");
   });
 });

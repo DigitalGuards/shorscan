@@ -241,8 +241,9 @@ interface TokenContractViewProps {
  * The record handed to ContractTabs. The Read, Write and AI cards recompute
  * the artifact digest from this object, so the fields the stored verification
  * check reads pass through as the page's data layer delivers them. Address and
- * creationTransaction receive a fallback only for a record that lacks them,
- * which the parser does not emit today. Display fields outside the check
+ * creationTransaction receive a fallback only for a record that lacks them
+ * (a missing or empty address takes the page address), which the parser
+ * emits today only as empty strings. Display fields outside the check
  * receive defaults. The page's checksum-spelled address is for display and
  * links.
  */
@@ -254,7 +255,7 @@ export function tabsContractData(
   return {
     ...contractData,
     creatorAddress,
-    address: contractData.address ?? pageAddress,
+    address: contractData.address || pageAddress,
     contractCode: contractData.contractCode ?? '',
     creationTransaction: contractData.creationTransaction ?? '',
     isToken: contractData.isToken ?? true,
