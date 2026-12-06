@@ -238,12 +238,13 @@ interface TokenContractViewProps {
 }
 
 /**
- * The record handed to ContractTabs. Every field that the stored
- * verification check reads stays exactly as stored (address, creation
- * transaction and the rest), because the Read, Write and AI cards recompute
- * the artifact digest from this object. Only display fields outside the
- * check receive defaults. The page's checksum-spelled address is for display
- * and links, so it is the fallback only when the record carries none.
+ * The record handed to ContractTabs. The Read, Write and AI cards recompute
+ * the artifact digest from this object, so the fields the stored verification
+ * check reads pass through as the page's data layer delivers them. Address and
+ * creationTransaction receive a fallback only for a record that lacks them,
+ * which the parser does not emit today. Display fields outside the check
+ * receive defaults. The page's checksum-spelled address is for display and
+ * links.
  */
 export function tabsContractData(
   pageAddress: string,
@@ -321,8 +322,9 @@ export default function TokenContractView({
   contractData,
   qnsName,
 }: TokenContractViewProps) {
-  // Client component: use the browser-side base (config resolves it per
-  // environment), never a base handed down from the server render.
+  // Client component: config resolves the browser-side base in the browser.
+  // A base handed down from the server render is the server's private one and
+  // fails in a visitor's browser.
   const handlerUrl = config.handlerUrl;
   const { preferences, updatePreferences } = usePreferences();
   const tokenStandard = contractData.tokenStandard;
