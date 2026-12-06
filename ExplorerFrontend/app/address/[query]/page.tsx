@@ -32,7 +32,6 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
   if (!result.ok) return <AddressPageFailureView failure={result} />;
 
   const { address, addressData, qnsName } = result;
-  const handlerUrl = config.handlerUrl;
   const isTokenContract = addressData.contract_code?.isToken === true;
 
   return (
@@ -48,7 +47,6 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
         <TokenContractView
           address={address}
           contractData={addressData.contract_code}
-          handlerUrl={handlerUrl}
           qnsName={qnsName}
         />
       ) : (
