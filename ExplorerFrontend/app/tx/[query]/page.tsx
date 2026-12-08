@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import TransactionView from './transaction-view';
 import QnsNodeView from './qns-node-view';
-import { resolveUnknownHash } from './hash-fallback';
+import { lookupQnsNode, resolveUnknownHash } from './hash-fallback';
 import type {
   AccessListEntry,
   ContractMeta,
@@ -14,7 +14,7 @@ import type {
 } from '@/app/types';
 import { isArray, isRecord } from '@/app/lib/guards';
 import { sharedMetadata } from '@/app/lib/seo/metaData';
-import { isTxHash } from '@/app/lib/helpers';
+import { isQnsNodeHash, isTxHash } from '@/app/lib/helpers';
 import config from '../../../config';
 
 interface PageProps {
@@ -283,6 +283,28 @@ export default async function TransactionPage({ params }: PageProps): Promise<JS
   const resolvedParams = await params;
   const txHash = resolvedParams.query;
 
+  // Block and transaction hashes are 64 bytes (0x + 128 hex). A 32-byte value
+  // (0x + 64 hex) can only be a QNS name hash, so it goes to the node lookup
+  // alone. A miss reaches the not-found boundary, which shows the plain
+  // not-found content for this width. notFound() stays outside try/catch.
+  if (isQnsNodeHash(txHash)) {
+    const lookup = await lookupQnsNode(txHash, config.handlerUrl);
+    if (lookup.kind === 'qns') return <QnsNodeView record={lookup.record} />;
+    if (lookup.kind === 'unavailable') {
+      return (
+        <div className="container mx-auto px-4">
+          <div className="bg-red-900/20 border border-red-500/50 rounded-xl p-6 shadow-lg mt-6">
+            <h2 className="text-red-500 font-semibold mb-2">Name Hash Lookup Unavailable</h2>
+            <p className="text-text-secondary">
+              The explorer could not check this QNS name hash right now. Please refresh to try again.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    notFound();
+  }
+
   if (!isTxHash(txHash)) {
     return (
       <div className="container mx-auto px-4">
@@ -290,7 +312,7 @@ export default async function TransactionPage({ params }: PageProps): Promise<JS
           <h2 className="text-red-500 font-semibold mb-2">Invalid Transaction Hash</h2>
           <p className="text-text-secondary">
             The provided transaction hash is not in the correct format.
-            Transaction hashes should start with &apos;0x&apos; followed by 64 hexadecimal characters.
+            Transaction hashes should start with &apos;0x&apos; followed by 128 hexadecimal characters.
           </p>
         </div>
       </div>
@@ -335,20 +357,18 @@ export default async function TransactionPage({ params }: PageProps): Promise<JS
   }
 
   if (missing || !transaction) {
-    // Block hashes and QNS name hashes share the 0x + 64 hex shape. The
-    // transaction 404 is definitive, so any failed follow-up check ends at
-    // the not-found page unless a follow-up check could not run.
-    // redirect() stays outside try/catch.
+    // Block hashes share the 0x + 128 hex shape. The transaction 404 is
+    // definitive, so a failed block check ends at the not-found page unless
+    // the check could not run. redirect() stays outside try/catch.
     const fallback = await resolveUnknownHash(txHash, config.handlerUrl);
     if (fallback.kind === 'block') redirect(`/block/${fallback.number}`);
-    if (fallback.kind === 'qns') return <QnsNodeView record={fallback.record} />;
     if (fallback.kind === 'unavailable') {
       return (
         <div className="container mx-auto px-4">
           <div className="bg-red-900/20 border border-red-500/50 rounded-xl p-6 shadow-lg mt-6">
             <h2 className="text-red-500 font-semibold mb-2">No transaction with this hash</h2>
             <p className="text-text-secondary">
-              The explorer could not check it against blocks and QNS names right now. Please refresh to try again.
+              The explorer could not check it against blocks right now. Please refresh to try again.
             </p>
           </div>
         </div>

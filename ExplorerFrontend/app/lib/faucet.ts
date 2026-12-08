@@ -7,6 +7,7 @@ import type { Collection, ObjectId } from 'mongodb';
 
 import { getFaucetDb } from './mongodb';
 import { canonicalizeQrlAddress } from './qrlAddress';
+import { TX_HASH_RE } from './helpers';
 import { publicTurnstileSiteKey } from '../faucet/captcha';
 import { errorMessage, isRecord, isArray } from './guards';
 
@@ -388,7 +389,7 @@ async function dripExclusive(to: string): Promise<DripResult> {
       typeof signed.rawTransaction !== 'string' ||
       !/^0x(?:[0-9a-fA-F]{2})+$/.test(signed.rawTransaction) ||
       typeof signed.transactionHash !== 'string' ||
-      !/^0x[0-9a-fA-F]{64}$/.test(signed.transactionHash)
+      !TX_HASH_RE.test(signed.transactionHash)
     ) {
       throw new FaucetError('BROADCAST_FAILED', 'The signer returned an invalid transaction');
     }

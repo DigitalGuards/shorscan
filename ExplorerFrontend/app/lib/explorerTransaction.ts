@@ -1,7 +1,13 @@
+import { TX_HASH_RE } from './helpers';
 import { CURRENT_EXPLORER_CHAIN_ID_HEX } from './navigation';
 import { canonicalizeQrlAddress } from './qrlAddress';
 
-const V3_GENESIS_HASH = '0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4';
+// The QRL 2.0 test network relaunched with 64-byte hashes: chain id 3151910
+// and its block 0. Contract writes are offered on this network only.
+const WRITE_CHAIN_ID_HEX = '0x301826';
+const TESTNET_GENESIS_HASH =
+  '0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad' +
+  '3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10';
 
 interface TransactionProvider {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -14,7 +20,7 @@ export async function sendExplorerTransaction(
   tx: Record<string, string | undefined>
 ): Promise<string> {
   const expectedChainId = CURRENT_EXPLORER_CHAIN_ID_HEX;
-  if (expectedChainId !== '0x301825') {
+  if (expectedChainId !== WRITE_CHAIN_ID_HEX) {
     throw new Error('Contract writes are unavailable for this explorer network');
   }
   const from = typeof tx.from === 'string' ? canonicalizeQrlAddress(tx.from) : null;
@@ -41,7 +47,7 @@ export async function sendExplorerTransaction(
     genesis.number !== '0x0' ||
     !('hash' in genesis) ||
     typeof genesis.hash !== 'string' ||
-    genesis.hash.toLowerCase() !== V3_GENESIS_HASH
+    genesis.hash.toLowerCase() !== TESTNET_GENESIS_HASH
   ) {
     throw new Error('Wallet genesis does not match this explorer network');
   }
@@ -49,7 +55,7 @@ export async function sendExplorerTransaction(
     method: 'qrl_sendTransaction',
     params: [{ ...tx, from, to, chainId: expectedChainId }],
   });
-  if (typeof result !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(result)) {
+  if (typeof result !== 'string' || !TX_HASH_RE.test(result)) {
     throw new Error('Wallet returned an invalid transaction hash');
   }
   return result;

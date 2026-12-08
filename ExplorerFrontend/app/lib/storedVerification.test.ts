@@ -83,6 +83,29 @@ describe("classifyStoredVerification", () => {
     );
   });
 
+  it("reads a record of either hash width", () => {
+    // Records written since the relaunch carry 64-byte hashes.
+    const wide = {
+      ...STORED_VERIFICATION_V2_BASE,
+      creationTransaction: `0x${"b".repeat(128)}`,
+      creationBlockHash: `0x${"c".repeat(128)}`,
+    };
+    const digest = verificationArtifactDigestV2(wide);
+    expect(digest).not.toBeNull();
+    expect(
+      classifyStoredVerification({ ...wide, verificationArtifactDigest: digest }),
+    ).toBe("digest-backed");
+    for (const width of [63, 96, 129]) {
+      expect(
+        classifyStoredVerification({
+          ...wide,
+          creationBlockHash: `0x${"c".repeat(width)}`,
+          verificationArtifactDigest: digest,
+        }),
+      ).toBe("invalid-recorded");
+    }
+  });
+
   it("keeps a complete schema-v1 record visible as legacy and untrusted", () => {
     const {
       verificationArtifactDigest: _artifactDigest,

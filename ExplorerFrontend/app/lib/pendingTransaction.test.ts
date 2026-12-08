@@ -5,7 +5,7 @@ import { isRecord } from './guards';
 import { fetchPendingTransactionStatus, pendingStatusPollInterval } from './pendingTransaction';
 
 jest.mock('axios');
-const hash = `0x${'a'.repeat(64)}`;
+const hash = `0x${'a'.repeat(128)}`;
 const httpError = (status: number, data = {}) => ({ response: { status, data } });
 
 let get: jest.SpiedFunction<typeof axios.get>;

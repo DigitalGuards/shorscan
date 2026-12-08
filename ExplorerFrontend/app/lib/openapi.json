@@ -539,8 +539,8 @@
                   "blocks": [
                     {
                       "number": "0x24420",
-                      "hash": "0x8a4f0c2b7d1e5f3a9c6b8d0e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a",
-                      "parentHash": "0x7b3e0d1a6c0d4e2f8b5a7c9d1e3f5a7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c",
+                      "hash": "0x8a4f0c2b7d1e5f3a9c6b8d0e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a1c3e5a7b9d0f2a4c6e8b1d3f5a7c9e0b2d4f6a8c1e3b5d7f9a0c2e4b6d8f1a3c",
+                      "parentHash": "0x7b3e0d1a6c0d4e2f8b5a7c9d1e3f5a7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b",
                       "timestamp": "0x6a743280",
                       "gasUsed": "0x5208",
                       "gasLimit": "0x1c9c380",
@@ -565,9 +565,9 @@
         "tags": ["Blocks"],
         "operationId": "getBlock",
         "summary": "Block detail",
-        "description": "Fetches one block by number, in decimal or 0x-prefixed hex form, or by its 0x + 64 hex block hash, plus per-transaction activity counts.",
+        "description": "Fetches one block by number, in decimal or 0x-prefixed hex form, or by its 0x + 128 hex block hash, plus per-transaction activity counts.",
         "parameters": [
-          { "name": "query", "in": "path", "required": true, "description": "Block number as a decimal integer or 0x-prefixed hex string (up to 16 hex digits), or a block hash as 0x followed by 64 hex characters.", "schema": { "type": "string" } }
+          { "name": "query", "in": "path", "required": true, "description": "Block number as a decimal integer or 0x-prefixed hex string (up to 16 hex digits), or a block hash as 0x followed by 128 hex characters.", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": {
@@ -604,7 +604,7 @@
                     "id": 1,
                     "result": {
                       "number": "0x24420",
-                      "hash": "0x8a4f0c2b7d1e5f3a9c6b8d0e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a",
+                      "hash": "0x8a4f0c2b7d1e5f3a9c6b8d0e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a1c3e5a7b9d0f2a4c6e8b1d3f5a7c9e0b2d4f6a8c1e3b5d7f9a0c2e4b6d8f1a3c",
                       "timestamp": "0x6a743280",
                       "gasUsed": "0x5208",
                       "gasLimit": "0x1c9c380",
@@ -720,7 +720,7 @@
         "summary": "Transaction detail",
         "description": "Full detail for one confirmed transaction: transfer record, indexed receipt accounting with live enrichment for legacy gaps, event logs, calldata, token transfers, internal calls, and contract metadata for decoding. This endpoint is deliberately uncached so a newly mined transaction shows its true confirmation count immediately.",
         "parameters": [
-          { "name": "query", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 64 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" } }
+          { "name": "query", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 128 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{128}$" } }
         ],
         "responses": {
           "200": {
@@ -805,7 +805,7 @@
                     "BlockTimestamp": "0x6a743280",
                     "From": "QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA",
                     "To": "QBbBbbBBbBbBBBBbBbBbBBbBBBbBBBbBbBBBbbbBBbBBbBbbBBBBbBBbbbbbBbbBBbbBBBbbBBbbbBbBBbBBbbbbBBbBBBbBbBBbbBbbBBbBBBBbbBBbbbbBBBbbBbbBb",
-                    "TxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d",
+                    "TxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f",
                     "Value": "0x2386f26fc10000",
                     "GasUsed": "0x5208",
                     "GasPrice": "0x3b9aca00",
@@ -837,7 +837,7 @@
         "summary": "Raw transfer record lookup",
         "description": "Returns the stored transfer record for one transaction hash. A missing transaction still returns 200 with an empty record; this preserves the endpoint's historical behavior.",
         "parameters": [
-          { "name": "query", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 64 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" } }
+          { "name": "query", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 128 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{128}$" } }
         ],
         "responses": {
           "200": {
@@ -898,7 +898,7 @@
         "summary": "Pending transaction detail",
         "description": "Detail for one mempool transaction, including verified-contract metadata for the recipient when available. Returns 404 once the transaction has been mined or dropped; clients then fetch /api/tx/{hash} for the confirmed payload.",
         "parameters": [
-          { "name": "hash", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 64 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" } }
+          { "name": "hash", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 128 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{128}$" } }
         ],
         "responses": {
           "200": {
@@ -945,7 +945,7 @@
         "summary": "Inclusion ETA for a pending transaction",
         "description": "Best-effort estimate of when a pending transaction will be included, derived from recent block statistics and the gas queued ahead of it in the mempool. Cached server side for 5 seconds.",
         "parameters": [
-          { "name": "hash", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 64 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" } }
+          { "name": "hash", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 128 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{128}$" } }
         ],
         "responses": {
           "200": {
@@ -1056,7 +1056,7 @@
                       "Address": "QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA",
                       "From": "QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA",
                       "To": "QBbBbbBBbBbBBBBbBbBbBBbBBBbBBBbBbBBBbbbBBbBBbBbbBBBBbBBbbbbbBbbBBbbBBBbbBBbbbBbBBbBBbbbbBBbBBBbBbBBbbBbbBBbBBBBbbBBbbbbBBBbbBbbBb",
-                      "TxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d",
+                      "TxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f",
                       "TimeStamp": "1786000000",
                       "Amount": "3.300000000000000000",
                       "PaidFees": "0.000021000000000000",
@@ -1659,7 +1659,7 @@
                   "holderCount": 42,
                   "transferCount": 310,
                   "creatorAddress": "QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA",
-                  "creationTxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d",
+                  "creationTxHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f",
                   "creationBlock": "0x1a2b3"
                 }
               }
@@ -2473,9 +2473,9 @@
                       "description": "Canonical deployment generation captured before compilation and revalidated before publication.",
                       "properties": {
                         "address": { "type": "string", "pattern": "^Q[0-9a-f]{128}$" },
-                        "creationTransaction": { "type": "string", "pattern": "^(?:|0x[0-9a-f]{64})$" },
+                        "creationTransaction": { "type": "string", "pattern": "^(?:|0x[0-9a-f]{128})$" },
                         "creationBlockNumber": { "type": "string", "pattern": "^0x(?:0|[1-9a-f][0-9a-f]*)$" },
-                        "creationBlockHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
+                        "creationBlockHash": { "type": "string", "pattern": "^0x[0-9a-f]{128}$" },
                         "chainId": { "type": "string", "pattern": "^0x(?:0|[1-9a-f][0-9a-f]*)$" },
                         "deployedCodeSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
                         "genesisContract": { "type": "boolean" }
@@ -2778,7 +2778,7 @@
         "summary": "Search redirect",
         "description": "Resolves a free-form query (address, transaction hash, or block number) and responds with a 302 redirect to the matching explorer page. Unresolvable queries redirect to the homepage. Served by the explorer web app.",
         "parameters": [
-          { "name": "q", "in": "query", "description": "Address (Q/q, 0x/0X, or bare 128 hex; mixed case requires a valid QIP-55 checksum), transaction hash (64 hex, 0x optional), or block number (decimal or 0x hex).", "schema": { "type": "string" } }
+          { "name": "q", "in": "query", "description": "Address (Q/q + 128 hex; mixed case requires a valid QIP-55 checksum), transaction or block hash (128 hex, 0x optional; tried as a transaction, then as a block), QNS name hash (64 hex, 0x optional), block number (decimal or 0x hex), or .qrl name. A 128 hex value is always read as a hash, so an address is searched by its Q form.", "schema": { "type": "string" } }
         ],
         "responses": {
           "302": {
@@ -2852,10 +2852,10 @@
                   }
                 },
                 "example": {
-                  "txHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d",
+                  "txHash": "0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f",
                   "amount": "10",
                   "to": "QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA",
-                  "explorerUrl": "/tx/0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d"
+                  "explorerUrl": "/tx/0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f"
                 }
               }
             }
@@ -3023,7 +3023,7 @@
             "description": "Address alias: Q/q or 0x/0X followed by 128 hex characters. Mixed-case bodies require a valid QIP-55 checksum.",
             "schema": { "type": "string", "pattern": "^([Qq]|0x|0X)[0-9a-fA-F]{128}$" }
           },
-          { "name": "topic0", "in": "query", "description": "Optional 0x-prefixed 32-byte or 64-byte event signature topic filter.", "schema": { "type": "string" } },
+          { "name": "topic0", "in": "query", "description": "Optional 0x-prefixed event signature topic filter: the 64-byte Keccak-512 hash of the signature. A 32-byte value also matches the padded topics recorded before the relaunch.", "schema": { "type": "string" } },
           { "name": "fromBlock", "in": "query", "description": "Optional inclusive minimum block number (decimal or 0x hex).", "schema": { "type": "string" } },
           { "name": "toBlock", "in": "query", "description": "Optional inclusive maximum block number (decimal or 0x hex).", "schema": { "type": "string" } },
           { "name": "page", "in": "query", "description": "Page number, starting at 1.", "schema": { "type": "integer", "default": 1, "minimum": 1 } },
@@ -3921,9 +3921,9 @@
           "address": { "type": "string", "pattern": "^Q[0-9a-f]{128}$", "description": "Canonical lowercase-hex QIP-55 contract address." },
           "contractCode": { "type": "string" },
           "contractCodeSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "creationTransaction": { "type": "string", "pattern": "^(?:|0x[0-9a-f]{64})$" },
+          "creationTransaction": { "type": "string", "pattern": "^(?:|0x[0-9a-f]{128})$" },
           "creationBlockNumber": { "type": "string", "pattern": "^0x(?:0|[1-9a-f][0-9a-f]*)$" },
-          "creationBlockHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
+          "creationBlockHash": { "type": "string", "pattern": "^0x[0-9a-f]{128}$" },
           "chainId": { "type": "string", "pattern": "^0x(?:0|[1-9a-f][0-9a-f]*)$" },
           "isToken": { "type": "boolean" },
           "status": { "type": "string" },

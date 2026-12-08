@@ -15,7 +15,9 @@ jest.mock('../../lib/hooks', () => ({
 }));
 
 const confirmedTransaction: TransactionDetails = {
-  hash: '0xd5e416fa509d3b157f6f5f160562cd4e4b076114f39bd7b97e1c22c0510c4dc9',
+  hash:
+    '0xd5e416fa509d3b157f6f5f160562cd4e4b076114f39bd7b97e1c22c0510c4dc9' +
+    '3ee71f4adfe35c2aa3e010a952a621bc035cb6670ad18e53550f6428d2dacdb7',
   blockNumber: 194338,
   latestBlock: 196247,
   from: `Q${'a'.repeat(128)}`,

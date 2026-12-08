@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const key = 'shorscan.preferences.v1';
-const hash = `0x${'0'.repeat(63)}1`;
+const hash = `0x${'0'.repeat(127)}1`;
 const address = `Q${'a'.repeat(128)}`;
 const errors = new WeakMap<Page, string[]>();
 
@@ -273,7 +273,7 @@ test('changing zero filtering resets a searched transfer page', async ({ page, c
     tokenDecimals: 18,
     timestamp: '1789043400',
     blockNumber: '233635',
-    txHash: index < 20 ? hash : `0x${'f'.repeat(64)}`,
+    txHash: index < 20 ? hash : `0x${'f'.repeat(128)}`,
     logIndex: String(index),
     transferType: 'transfer',
   }));

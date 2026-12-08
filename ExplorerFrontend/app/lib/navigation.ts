@@ -151,7 +151,8 @@ export const CURRENT_EXPLORER_NETWORK_NAME =
   'QRL Testnet v3 (Private)';
 
 const EXPLORER_CHAIN_ID_HEX: Record<ExplorerNetworkId, string | null> = {
-  'testnet-v3': '0x301825',
+  // 3151910: the test network relaunched with 64-byte hashes.
+  'testnet-v3': '0x301826',
   mainnet: null,
 };
 

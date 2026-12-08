@@ -4,9 +4,11 @@ import { canonicalizeQrlAddress } from '@/app/lib/qrlAddress';
 import { normalizeQnsName } from '@/app/lib/qns';
 
 /**
- * A 0x + 64 hex search can be a transaction hash, a block hash, or a QNS
- * name hash (namehash node). When no transaction matches, the tx page asks
- * the backend about the other two shapes, in that order.
+ * Lookups behind the tx page for a value that is no known transaction.
+ * Since the QRL 2.0 relaunch, block and transaction hashes are 64 bytes
+ * (0x + 128 hex), so such a value can be a block hash. A QNS name hash
+ * (namehash node) keeps 32 bytes (0x + 64 hex) and gets the node lookup.
+ * The backend answers 400 for the other width on each route.
  */
 
 export interface QnsNodeRecord {
@@ -18,6 +20,10 @@ export interface QnsNodeRecord {
 
 export type HashFallback =
   | { kind: 'block'; number: number }
+  | { kind: 'unavailable' }
+  | { kind: 'none' };
+
+export type QnsNodeLookup =
   | { kind: 'qns'; record: QnsNodeRecord }
   | { kind: 'unavailable' }
   | { kind: 'none' };
@@ -90,12 +96,17 @@ function qnsRecordFor(payload: unknown, hash: string): QnsNodeRecord | null {
   return { node: hash, owner, resolver, name };
 }
 
+function handlerBase(handlerUrl: string | undefined): string | undefined {
+  return handlerUrl?.trim().replace(/\/+$/, '') || undefined;
+}
+
+/** For a 0x + 128 hex value that matched no transaction: is it a block hash? */
 export async function resolveUnknownHash(
   hash: string,
   handlerUrl: string | undefined,
   fetcher: FallbackFetch = defaultFetch
 ): Promise<HashFallback> {
-  const base = handlerUrl?.trim().replace(/\/+$/, '');
+  const base = handlerBase(handlerUrl);
   if (!base) return { kind: 'none' };
   const normalized = hash.toLowerCase();
 
@@ -105,6 +116,20 @@ export async function resolveUnknownHash(
   const blockNumber = blockNumberFor(block.payload, normalized);
   if (blockNumber !== null) return { kind: 'block', number: blockNumber };
 
+  if (checkFailed(block)) return { kind: 'unavailable' };
+  return { kind: 'none' };
+}
+
+/** For a 0x + 64 hex value: the QNS name hash lookup. */
+export async function lookupQnsNode(
+  node: string,
+  handlerUrl: string | undefined,
+  fetcher: FallbackFetch = defaultFetch
+): Promise<QnsNodeLookup> {
+  const base = handlerBase(handlerUrl);
+  if (!base) return { kind: 'none' };
+  const normalized = node.toLowerCase();
+
   // No internal token here: every unknown hash costs a node call, so these
   // lookups stay inside the route's per-IP limit.
   const qns = await getJson(fetcher, `${base}/qns/node/${normalized}`, {
@@ -113,6 +138,6 @@ export async function resolveUnknownHash(
   const record = qnsRecordFor(qns.payload, normalized);
   if (record) return { kind: 'qns', record };
 
-  if (checkFailed(block) || checkFailed(qns)) return { kind: 'unavailable' };
+  if (checkFailed(qns)) return { kind: 'unavailable' };
   return { kind: 'none' };
 }
