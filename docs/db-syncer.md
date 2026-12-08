@@ -246,7 +246,7 @@ type FailedBlock struct {
 
 ## 3. MongoDB Collections and Schemas
 
-Database name: **`qrldata-z`**
+Database name: **`qrldata-z`**, or the value of `MONGO_DB_NAME` when set (one database per network).
 
 ### 3.1 Core Data Collections
 
@@ -729,21 +729,25 @@ All calls go through a shared HTTP client with connection pooling (100 max idle 
 |----------|------|---------|
 | `GET /api/v3/coins/quantum-resistant-ledger` | `fetch/coingecko.go` | Market data (price, market cap, volume) |
 
-### 4.4 ERC20 Token Method Calls (`rpc/tokenscalls.go`)
+### 4.4 Token Method Calls (`rpc/detection.go`, `rpc/erc20.go`)
 
-These are made via `qrl_call` to detect and query ERC20 tokens:
+These are made via `qrl_call` to detect and query token contracts. A selector is the first 4 bytes of the Keccak-512 hash of the signature (Hyperion 0.4.0 and the QRL 2.0 node); `rpc/selectors_test.go` recomputes every value:
 
-| Method Signature | Function | Purpose |
-|-----------------|----------|---------|
-| `0x06fdde03` | `name()` | Get token name |
-| `0x95d89b41` | `symbol()` | Get token symbol |
-| `0x313ce567` | `decimals()` | Get token decimals |
-| `0x70a08231` | `balanceOf(address)` | Get token balance for holder |
-| `0x18160ddd` | `totalSupply()` | Get total token supply |
-| `0x32668b54` | `maxSupply()` | Custom: max supply |
-| `0x94303c2d` | `maxTxAmount()` | Custom: max transaction amount |
-| `0x41d3014e` | `maxWalletSize()` | Custom: max wallet size |
-| `0x8da5cb5b` | `owner()` | Custom: contract owner |
+| Selector | Function | Purpose |
+|----------|----------|---------|
+| `0x6061f3fa` | `name()` | Get token name |
+| `0x2e936c3e` | `symbol()` | Get token symbol |
+| `0x8f4754a3` | `decimals()` | Get token decimals |
+| `0xc8dde194` | `balanceOf(address)` | Get token balance for holder |
+| `0xf3215bfd` | `totalSupply()` | Get total token supply |
+| `0x423fc3bb` | `supportsInterface(bytes4)` | ERC-165 probe |
+| `0x2f573cc7` | `ownerOf(uint256)` | ERC-721 owner |
+| `0xb1d89209` | `balanceOf(address,uint256)` | ERC-1155 balance |
+| `0xac687c46` | `tokenURI(uint256)` | ERC-721 metadata |
+| `0x02a3793f` | `uri(uint256)` | ERC-1155 metadata |
+| `0x361847b2` | `contractURI()` | Collection metadata (OpenSea convention) |
+
+ERC-165 interface ids are the XOR of the interface's selectors: ERC-721 `0x3a8c2d9a`, ERC-1155 `0xbb33802f`, ERC-721 metadata `0xe29ae382`, ERC-1155 metadata URI `0x02a3793f`. They assume the EIP signatures with `uint256` ids and amounts.
 
 ---
 
@@ -782,12 +786,12 @@ A failure releases the claim with bounded exponential backoff. A crash leaves th
 ### 5.4 Transfer Event Signature
 
 ```
-keccak256("Transfer(address,address,uint256)")
-= 0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef
+keccak512("Transfer(address,address,uint256)")
+= 0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3
 ```
 
 Log topics layout:
-- `topics[0]`: event signature hash in the high 32 bytes of a 64-byte VM word, followed by 32 zero bytes
+- `topics[0]`: the whole 64-byte Keccak-512 hash of the event signature
 - `topics[1]`: complete 64-byte `from` address
 - `topics[2]`: complete 64-byte `to` address
 - `data`: Transfer amount in one 64-byte ABI word
@@ -936,6 +940,7 @@ When a new block is processed (`UpdatePendingTransactionsInBlock`):
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `MONGOURI` | Yes | -- | Transaction-capable MongoDB URI without the database name, for example `mongodb://localhost:27017/?replicaSet=rs0` |
+| `MONGO_DB_NAME` | No | `qrldata-z` | Database name. Give each network its own database; set the same value for the API, the explorer site and the maintenance scripts |
 | `NODE_URL` | Yes | `http://localhost:8545` | Zond execution layer JSON-RPC endpoint |
 | `MEMPOOL_NODE_URL` | No | Falls back to `NODE_URL` | Separate RPC for mempool access |
 | `ENABLE_DEBUG_TRACE` | No | `false` | Enable indexing of native transfers made by contract sub-calls |

@@ -29,7 +29,7 @@ func integrationTokenBlock(number string, numberInt int64, withTransaction bool)
 	block.Result.Number = number
 	block.Result.Hash = blockHash
 	block.Result.Timestamp = "0x100"
-	block.Result.TransactionsRoot = "0x" + strings.Repeat("f", 64)
+	block.Result.TransactionsRoot = "0x" + strings.Repeat("f", 128)
 	if withTransaction {
 		block.Result.Transactions = []models.Transaction{{
 			Hash:             "0x" + strings.Repeat(string(rune('1'+numberInt)), 64),
@@ -154,7 +154,7 @@ func TestTokenBlockClaimCrashRetryAndCompletionLifecycle(t *testing.T) {
 		t.Fatalf("completed claim row = %+v", completed)
 	}
 	duplicate := block
-	duplicate.Result.Hash = "0x" + strings.Repeat("9", 64)
+	duplicate.Result.Hash = "0x" + strings.Repeat("9", 128)
 	duplicate.Result.Transactions[0].BlockHash = duplicate.Result.Hash
 	if _, err := collection.InsertOne(ctx, duplicate); err != nil {
 		t.Fatal(err)

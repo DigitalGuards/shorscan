@@ -13,8 +13,8 @@ import (
 func tokenDeadLetterFixture() models.TokenEventDeadLetter {
 	return models.TokenEventDeadLetter{
 		BlockNumber:   "0x2a",
-		BlockHash:     "0x" + strings.Repeat("a", 64),
-		TxHash:        "0x" + strings.Repeat("b", 64),
+		BlockHash:     "0x" + strings.Repeat("a", 128),
+		TxHash:        "0x" + strings.Repeat("b", 128),
 		LogIndex:      "0x0",
 		Emitter:       "Q" + strings.Repeat("c", 128),
 		Topic0:        rpc.TransferEventSignature,

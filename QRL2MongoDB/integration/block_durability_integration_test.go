@@ -258,7 +258,7 @@ func integrationBlocks(start, count int) []models.ZondDatabaseBlock {
 }
 
 func integrationBlock(height int) models.ZondDatabaseBlock {
-	parentHash := "0x" + strings.Repeat("0", 64)
+	parentHash := "0x" + strings.Repeat("0", 128)
 	if height > 0 {
 		parentHash = integrationBlockHash(height - 1)
 	}

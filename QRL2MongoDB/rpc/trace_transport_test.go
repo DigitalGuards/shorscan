@@ -12,7 +12,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const reportedFaucetTx = "0xd5e416fa509d3b157f6f5f160562cd4e4b076114f39bd7b97e1c22c0510c4dc9"
+// The trace payload below is the reported faucet claim of the old network;
+// its hash is given in the 64-byte width the node uses since the
+// Keccak-512 relaunch.
+const reportedFaucetTx = "0xd5e416fa509d3b157f6f5f160562cd4e4b076114f39bd7b97e1c22c0510c4dc9d5e416fa509d3b157f6f5f160562cd4e4b076114f39bd7b97e1c22c0510c4dc9"
 
 func TestTraceEndpointViaPrivateWebSocket(t *testing.T) {
 	upgrader := websocket.Upgrader{CheckOrigin: func(_ *http.Request) bool { return true }}

@@ -174,7 +174,7 @@ func TestDecodeAddressAndAmountInput(t *testing.T) {
 }
 
 func TestExactBlockLogsFilterUsesHashSelector(t *testing.T) {
-	blockHash := "0x" + strings.Repeat("a", 64)
+	blockHash := "0x" + strings.Repeat("a", 128)
 	filter, err := exactBlockLogsFilter(
 		"0x2a",
 		strings.ToUpper(blockHash[:2])+blockHash[2:],

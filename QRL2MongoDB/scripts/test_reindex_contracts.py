@@ -140,9 +140,9 @@ class TokenInfoTests(unittest.TestCase):
     def test_uses_qip55_words_and_canonical_contract_address(self):
         body = 'ab' * 64
         responses = {
-            '0x06fdde03': dynamic_string('Quantum Token'),
-            '0x95d89b41': dynamic_string('QTK'),
-            '0x313ce567': '0x' + uint256_word(18),
+            '0x6061f3fa': dynamic_string('Quantum Token'),
+            '0x2e936c3e': dynamic_string('QTK'),
+            '0x8f4754a3': '0x' + uint256_word(18),
         }
 
         def call(contract_address, method_signature):
@@ -158,9 +158,9 @@ class TokenInfoTests(unittest.TestCase):
     def test_rejects_decimals_above_uint8(self):
         body = 'ab' * 64
         responses = {
-            '0x06fdde03': None,
-            '0x95d89b41': None,
-            '0x313ce567': '0x' + uint256_word(256),
+            '0x6061f3fa': None,
+            '0x2e936c3e': None,
+            '0x8f4754a3': '0x' + uint256_word(256),
         }
         with patch.object(
             reindex_contracts,
