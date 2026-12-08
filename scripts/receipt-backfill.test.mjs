@@ -6,20 +6,20 @@ import { exactFeeDecimal, mutationFor, parseArgs, planBlock, quantity, validateO
 
 const require = createRequire(new URL('../ExplorerFrontend/package.json', import.meta.url));
 const { BSON, Binary, Double, Int32, Long, ObjectId } = require('mongodb');
-const blockHash = `0x${'11'.repeat(32)}`;
-const transactionHash = `0x${'22'.repeat(32)}`;
+const BLOCK_HASH = `0x${'11'.repeat(32)}`;
+const TRANSACTION_HASH = `0x${'22'.repeat(32)}`;
 const baseOptions = {
   schema: 'legacy', rpcUrl: 'http://127.0.0.1:12345', mongoUri: 'mongodb://127.0.0.1:12346',
   db: 'repair_fixture', chainId: '17', genesisHash: `0x${'33'.repeat(32)}`,
-  start: '1', end: '1', endHash: blockHash,
+  start: '1', end: '1', endHash: BLOCK_HASH,
 };
 
 function decode(raw) { return BSON.deserialize(raw, { promoteValues: false }); }
-function fixture(schema = 'legacy') {
+function fixture(schema = 'legacy', { blockHash = BLOCK_HASH, transactionHash = TRANSACTION_HASH } = {}) {
   const width = schema === 'legacy' ? 40 : 128;
   const from = `Q${'a'.repeat(width)}`;
   const to = `Q${'b'.repeat(width)}`;
-  const options = { ...baseOptions, schema };
+  const options = { ...baseOptions, schema, endHash: blockHash };
   const tx = {
     hash: transactionHash, blockHash, blockNumber: '0x1', transactionIndex: '0x0', chainId: '0x11',
     from, to, gas: '0x186a0', gasPrice: '0x999', value: '0x5', nonce: '0x0', input: '0x1234',
@@ -78,6 +78,13 @@ for (const schema of ['legacy', 'durable']) {
     }
   });
 }
+
+test('durable planning reads the 64-byte hashes of the relaunched network', () => {
+  const wide = { blockHash: `0x${'11'.repeat(64)}`, transactionHash: `0x${'22'.repeat(64)}` };
+  assert.equal(planBlock(fixture('durable', wide)).rows.length, 3);
+  const odd = { blockHash: `0x${'11'.repeat(48)}`, transactionHash: `0x${'22'.repeat(48)}` };
+  assert.throws(() => planBlock(fixture('durable', odd)), /Invalid stored block hash/);
+});
 
 test('zero-priced failed execution remains an exact zero fee and known empty input', () => {
   const source = fixture();
