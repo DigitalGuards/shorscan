@@ -162,8 +162,8 @@ func getTokenBalanceWithCaller(
 	holderAddress string,
 	call contractMethodCaller,
 ) (string, error) {
-	// balanceOf(address) function signature
-	methodID := "0x70a08231"
+	// balanceOf(address) selector (Keccak-512, Hyperion 0.4.0)
+	methodID := SIG_BALANCE
 
 	// Enhanced logging with full input addresses
 	zap.L().Debug("Getting token balance - raw input",

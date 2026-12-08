@@ -17,7 +17,7 @@ func hasHexPrefix(s string) bool {
 
 const (
 	AddressLength = 128 // Length of a QIP-55 address without prefix (0x or Q)
-	HashLength    = 64  // Length of transaction/block hash without 0x prefix
+	HashLength    = 128 // Length of a 64-byte transaction/block hash without 0x prefix
 )
 
 // IsValidHexString checks if a string is a valid hex string with 0x prefix

@@ -40,7 +40,7 @@ func TestStoreTokenTransferRepairsLegacyBlockIdentity(t *testing.T) {
 		_, _ = collection.DeleteMany(context.Background(), bson.M{})
 	}()
 
-	txHash := "0x" + strings.Repeat("a", 64)
+	txHash := "0x" + strings.Repeat("a", 128)
 	contract := "Q" + strings.Repeat("b", 128)
 	from := "Q" + strings.Repeat("c", 128)
 	to := "Q" + strings.Repeat("d", 128)
@@ -71,7 +71,7 @@ func TestStoreTokenTransferRepairsLegacyBlockIdentity(t *testing.T) {
 		To:              to,
 		Amount:          "1",
 		BlockNumber:     "0x2",
-		BlockHash:       "0x" + strings.Repeat("e", 64),
+		BlockHash:       "0x" + strings.Repeat("e", 128),
 		TxHash:          txHash,
 		LogIndex:        "0x0",
 		Timestamp:       "0x100",
@@ -82,7 +82,7 @@ func TestStoreTokenTransferRepairsLegacyBlockIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	transfer.BlockNumber = "0x3"
-	transfer.BlockHash = "0x" + strings.Repeat("f", 64)
+	transfer.BlockHash = "0x" + strings.Repeat("f", 128)
 	if err := StoreTokenTransfer(transfer); err != nil {
 		t.Fatal(err)
 	}
@@ -225,8 +225,8 @@ func TestExactTokenBalanceObservationReplacesOrphanAtSameHeight(t *testing.T) {
 	configs.DB = client
 	defer func() { configs.DB = previousDB }()
 
-	oldHash := "0x" + strings.Repeat("a", 64)
-	canonicalHash := "0x" + strings.Repeat("b", 64)
+	oldHash := "0x" + strings.Repeat("a", 128)
+	canonicalHash := "0x" + strings.Repeat("b", 128)
 	if err := storeTokenBalanceWithGetter(
 		contract,
 		holder,
@@ -256,7 +256,7 @@ func TestExactTokenBalanceObservationReplacesOrphanAtSameHeight(t *testing.T) {
 		holder,
 		"",
 		"0x29",
-		"0x"+strings.Repeat("c", 64),
+		"0x"+strings.Repeat("c", 128),
 		true,
 		func(string, string) (string, error) {
 			olderGetterCalled = true
@@ -280,7 +280,7 @@ func TestExactTokenBalanceObservationReplacesOrphanAtSameHeight(t *testing.T) {
 		t.Fatal(err)
 	}
 	staleGetterCalled := false
-	staleReplacementHash := "0x" + strings.Repeat("d", 64)
+	staleReplacementHash := "0x" + strings.Repeat("d", 128)
 	if err := storeTokenBalanceWithGetter(
 		contract,
 		holder,

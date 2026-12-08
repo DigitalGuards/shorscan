@@ -51,7 +51,7 @@ func ConnectDB() *mongo.Client {
 		log.Println("Connected to MongoDB")
 
 		// Initialize collections with validators and indexes
-		db := client.Database("qrldata-z")
+		db := client.Database(DatabaseName())
 
 		// Create indexes for collections we query
 		createIndexes(db)
@@ -81,7 +81,7 @@ func ConnectDB() *mongo.Client {
 // bindCollections wires the package-level *mongo.Collection handles to the
 // live client. Called once from ConnectDB after the ping succeeds.
 func bindCollections(client *mongo.Client) {
-	db := client.Database("qrldata-z")
+	db := client.Database(DatabaseName())
 	TransferCollections = db.Collection(transferCollName)
 	TransactionByAddressCollection = db.Collection(transactionByAddressCollName)
 	InternalTransactionByAddressCollection = db.Collection(internalTransactionByAddressCollName)

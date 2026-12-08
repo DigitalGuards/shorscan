@@ -15,7 +15,7 @@ import { deployScript } from './deploy-script';
 export const metadata: Metadata = learnMetadata('deploy-and-verify-contract');
 
 const contractSource = `// SPDX-License-Identifier: MIT
-pragma hyperion ^0.0.2;
+pragma hyperion ^0.4.0;
 
 contract Counter {
     uint256 public count;
@@ -44,7 +44,7 @@ const artifact = output.contracts['Counter.hyp']['Counter'];
 
 fs.writeFileSync('Counter.json', JSON.stringify({
   abi: artifact.abi,
-  bytecode: artifact.zvm.bytecode.object,
+  bytecode: artifact.qrvm.bytecode.object,
 }));`;
 
 export default function Page(): JSX.Element {
@@ -91,8 +91,8 @@ export default function Page(): JSX.Element {
         <p>
           The compiled bytecode is regular EVM bytecode targeting the chain&apos;s virtual
           machine, which is why the deploy flow below looks like any web3 deploy. In the
-          compiler&apos;s standard JSON output the artifacts sit under a <code>zvm</code> key,
-          so the bytecode path is <code>contracts[file][name].zvm.bytecode.object</code>.
+          compiler&apos;s standard JSON output the artifacts sit under a <code>qrvm</code> key,
+          so the bytecode path is <code>contracts[file][name].qrvm.bytecode.object</code>.
         </p>
       </LearnSection>
 
@@ -129,13 +129,13 @@ export default function Page(): JSX.Element {
         <p>
           The deploy script signs with an ML-DSA-87 account derived from a 34-word mnemonic and
           talks to the public testnet RPC proxy. The QRL 2.0 testnet uses chain ID{' '}
-          <code>3151909</code>, and the script aborts on a mismatch before signing anything.
+          <code>3151910</code>, and the script aborts on a mismatch before signing anything.
         </p>
         <p>
           Gas on QRL 2.0 is priced by the EIP-1559 fee market, so the script sends a type 2
           transaction. <code>@theqrl/web3</code> fills <code>maxFeePerGas</code> and{' '}
           <code>maxPriorityFeePerGas</code> from the latest block; pass both fields yourself to
-          set your own fee cap. Version 2 of <code>@theqrl/web3</code> refuses a legacy{' '}
+          set your own fee cap. Version 6 of <code>@theqrl/web3</code> refuses a legacy{' '}
           <code>gasPrice</code> field.
         </p>
         <CodeBlock code={deployScript} language="javascript" />

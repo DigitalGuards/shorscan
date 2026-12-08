@@ -9,15 +9,32 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/sha3"
 )
 
 // aliceNode is namehash("alice.qrl"), shared with the forward-resolution tests.
 const aliceNode = "efe3586aa9a851831a32d38044822af21cc5380e38f05cdc0dd562b4cfada103"
 
-func TestOwnerSelectorMatchesSignature(t *testing.T) {
-	sum := keccak256([]byte("owner(bytes32)"))
-	if got := hex.EncodeToString(sum[:4]); got != ownerSelector {
-		t.Fatalf("owner selector = %s, want %s", ownerSelector, got)
+// TestSelectorsMatchSignatures recomputes each registry and resolver selector
+// as the first 4 bytes of the legacy Keccak-512 hash of its signature, the
+// rule of Hyperion 0.4.0. NIST SHA3-512 (sha3.New512) gives other bytes.
+func TestSelectorsMatchSignatures(t *testing.T) {
+	for signature, selector := range map[string]string{
+		"owner(bytes32)":    ownerSelector,
+		"resolver(bytes32)": resolverSelector,
+		"addr(bytes32)":     addrSelector,
+		"name(bytes32)":     nameSelector,
+	} {
+		h := sha3.NewLegacyKeccak512()
+		_, _ = h.Write([]byte(signature))
+		if got := hex.EncodeToString(h.Sum(nil)[:4]); got != selector {
+			t.Errorf("%s selector = %s, want %s", signature, selector, got)
+		}
+	}
+	// The library's published QRNS interface id for addr(bytes32).
+	if addrSelector != "7714d97b" {
+		t.Errorf("addr selector = %s, want 7714d97b", addrSelector)
 	}
 }
 
@@ -82,9 +99,9 @@ func TestLookupNodeVerifiesPublishedNameWithRegistryCalls(t *testing.T) {
 	}
 	padding := strings.Repeat("0", 64)
 	wantCalls := []map[string]interface{}{
-		{"to": "Q" + strings.Repeat("1", 128), "data": "0x02571be3" + aliceNode + padding, "gas": qnsCallGasCap},
-		{"to": "Q" + strings.Repeat("1", 128), "data": "0x0178b8bf" + aliceNode + padding, "gas": qnsCallGasCap},
-		{"to": "Q" + strings.Repeat("2", 128), "data": "0x691f3431" + aliceNode + padding, "gas": qnsCallGasCap},
+		{"to": "Q" + strings.Repeat("1", 128), "data": "0x725cf7e7" + aliceNode + padding, "gas": qnsCallGasCap},
+		{"to": "Q" + strings.Repeat("1", 128), "data": "0xca378e35" + aliceNode + padding, "gas": qnsCallGasCap},
+		{"to": "Q" + strings.Repeat("2", 128), "data": "0x0119ae68" + aliceNode + padding, "gas": qnsCallGasCap},
 	}
 	if !reflect.DeepEqual(calls, wantCalls) {
 		t.Errorf("calls = %#v, want %#v", calls, wantCalls)

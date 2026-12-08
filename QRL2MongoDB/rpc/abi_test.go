@@ -253,7 +253,7 @@ func TestFixedValueWordEncoding(t *testing.T) {
 	if len(encoded) != abiWordHexLength {
 		t.Fatalf("bytes4 word length = %d, want %d", len(encoded), abiWordHexLength)
 	}
-	if encoded[:8] != "80ac58cd" || strings.Trim(encoded[8:], "0") != "" {
+	if encoded[:8] != "3a8c2d9a" || strings.Trim(encoded[8:], "0") != "" {
 		t.Fatalf("bytes4 is not left-aligned: %s", encoded)
 	}
 

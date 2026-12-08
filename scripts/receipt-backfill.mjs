@@ -26,8 +26,11 @@ export function quantity(value, label = 'quantity') {
   return result;
 }
 
+// Block and transaction hashes are 32 bytes on the earlier network and 64
+// bytes since the QRL 2.0 relaunch. Every hash is compared with its other
+// source, so one run cannot mix the widths.
 function hash(value, label = 'hash') {
-  if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(value)) {
+  if (typeof value !== 'string' || !/^0x(?:[0-9a-fA-F]{64}|[0-9a-fA-F]{128})$/.test(value)) {
     throw new DataError(`Invalid ${label}`);
   }
   return value.toLowerCase();

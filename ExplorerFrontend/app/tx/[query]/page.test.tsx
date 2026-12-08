@@ -13,7 +13,9 @@ jest.mock('next/navigation', () => ({
   }),
 }));
 
-const hash = `0x${'a'.repeat(64)}`;
+// A 64-byte transaction or block hash and a 32-byte QNS name hash.
+const hash = `0x${'a'.repeat(128)}`;
+const node = `0x${'b'.repeat(64)}`;
 const originalFetch = global.fetch;
 
 afterEach(() => {
@@ -49,7 +51,8 @@ function json(status: number, payload: unknown) {
   return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(payload) };
 }
 
-// Request order: pending check, transaction, block by hash, QNS node.
+// Answers by route; every other request gets a 404. Returns the mock so
+// tests can read the request list.
 function fetchByPath(block: unknown, qns: unknown) {
   return jest.fn((url: string) => {
     if (url.includes('/block/')) return Promise.resolve(block);
@@ -58,48 +61,91 @@ function fetchByPath(block: unknown, qns: unknown) {
   });
 }
 
-it('redirects a block hash to the block page', async () => {
-  global.fetch = fetchByPath(
+function requestedPaths(mock: jest.Mock): string[] {
+  return mock.mock.calls.map(([url]) => String(url).replace(/^[a-z]+:\/\/[^/]+/i, ''));
+}
+
+it('redirects a block hash to the block page without a QNS lookup', async () => {
+  const mock = fetchByPath(
     json(200, { block: { result: { hash, number: '0x2a' } } }),
     json(404, { error: 'QNS node has no owner' })
-  ) as unknown as typeof fetch;
+  );
+  global.fetch = mock as unknown as typeof fetch;
   await expect(TransactionPage({ params: Promise.resolve({ query: hash }) })).rejects.toThrow(
     'NEXT_REDIRECT /block/42'
   );
   expect(redirect).toHaveBeenCalledWith('/block/42');
+  expect(requestedPaths(mock).map((path) => path.split('/').slice(-2, -1)[0])).toEqual([
+    'pending-transaction',
+    'tx',
+    'block',
+  ]);
 });
 
-it('explains a QNS name hash with its owner and name', async () => {
-  global.fetch = fetchByPath(
+it('reaches not-found when the hash matches no transaction or block', async () => {
+  const mock = fetchByPath(json(404, { error: 'block not found' }), json(200, {}));
+  global.fetch = mock as unknown as typeof fetch;
+  await expect(TransactionPage({ params: Promise.resolve({ query: hash }) })).rejects.toThrow(
+    'NEXT_NOT_FOUND'
+  );
+  expect(requestedPaths(mock).some((path) => path.includes('/qns/'))).toBe(false);
+});
+
+it('explains a QNS name hash with its owner and name, asking only the node lookup', async () => {
+  const mock = fetchByPath(
     json(404, { error: 'block not found' }),
-    json(200, { node: hash, owner: OWNER, resolver: null, name: 'alice.qrl' })
-  ) as unknown as typeof fetch;
+    json(200, { node, owner: OWNER, resolver: null, name: 'alice.qrl' })
+  );
+  global.fetch = mock as unknown as typeof fetch;
   const html = renderToStaticMarkup(
-    await TransactionPage({ params: Promise.resolve({ query: hash }) })
+    await TransactionPage({ params: Promise.resolve({ query: node }) })
   );
   expect(html).toContain('This is a QNS name hash');
   expect(html).toContain('alice.qrl');
   expect(html).toContain(`href="/address/${OWNER}"`);
   expect(html).toContain('No resolver set');
+  expect(requestedPaths(mock)).toHaveLength(1);
+  expect(requestedPaths(mock)[0]).toMatch(/\/qns\/node\/0x[b]{64}$/);
 });
 
 it('says when a QNS name hash has no published name', async () => {
   global.fetch = fetchByPath(
     json(404, { error: 'block not found' }),
-    json(200, { node: hash, owner: OWNER, resolver: `Q${'2'.repeat(128)}`, name: null })
+    json(200, { node, owner: OWNER, resolver: `Q${'2'.repeat(128)}`, name: null })
   ) as unknown as typeof fetch;
   const html = renderToStaticMarkup(
-    await TransactionPage({ params: Promise.resolve({ query: hash }) })
+    await TransactionPage({ params: Promise.resolve({ query: node }) })
   );
   expect(html).toContain('Name not published');
 });
 
-it('reaches not-found when the hash matches no block or QNS name', async () => {
+it('reaches not-found when a name hash has no owner', async () => {
   global.fetch = fetchByPath(
     json(404, { error: 'block not found' }),
     json(404, { error: 'QNS node has no owner' })
   ) as unknown as typeof fetch;
-  await expect(TransactionPage({ params: Promise.resolve({ query: hash }) })).rejects.toThrow(
+  await expect(TransactionPage({ params: Promise.resolve({ query: node }) })).rejects.toThrow(
     'NEXT_NOT_FOUND'
   );
+});
+
+it('says so when the name hash lookup could not run', async () => {
+  global.fetch = fetchByPath(
+    json(404, { error: 'block not found' }),
+    json(503, { error: 'QNS resolution is not configured' })
+  ) as unknown as typeof fetch;
+  const html = renderToStaticMarkup(
+    await TransactionPage({ params: Promise.resolve({ query: node }) })
+  );
+  expect(html).toContain('Name Hash Lookup Unavailable');
+});
+
+it('rejects other shapes as an invalid transaction hash', async () => {
+  global.fetch = jest.fn();
+  const html = renderToStaticMarkup(
+    await TransactionPage({ params: Promise.resolve({ query: `0x${'a'.repeat(96)}` }) })
+  );
+  expect(html).toContain('Invalid Transaction Hash');
+  expect(html).toContain('128 hexadecimal characters');
+  expect(global.fetch).not.toHaveBeenCalled();
 });

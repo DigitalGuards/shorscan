@@ -167,7 +167,7 @@ func TestRequireAddressParam(t *testing.T) {
 			"/addr/not-an-address",
 			"/addr/" + repeat("a", 128),       // bare hex, missing prefix
 			"/addr/Q" + repeat("a", 127),      // one char short
-			"/addr/0x" + repeat("a", 64),      // tx hash, not an address
+			"/addr/0x" + repeat("a", 64),      // 32-byte value: too short for an address
 			"/addr/" + "Q" + repeat("z", 128), // non-hex body
 		}
 		want := `{"error":"invalid address; expected Q or 0x followed by 128 hex chars"}`
@@ -280,12 +280,13 @@ func TestRequireTxHashParam(t *testing.T) {
 	t.Run("invalid hash emits exact 400 body", func(t *testing.T) {
 		cases := []string{
 			"/tx/nothash",
-			"/tx/" + repeat("a", 64),   // missing 0x prefix
-			"/tx/0x" + repeat("a", 63), // one char short
-			"/tx/0x" + repeat("a", 65), // one char long
-			"/tx/Q" + repeat("a", 128), // address, not a hash
+			"/tx/" + repeat("a", 128),   // missing 0x prefix
+			"/tx/0x" + repeat("a", 127), // one char short
+			"/tx/0x" + repeat("a", 129), // one char long
+			"/tx/0x" + repeat("a", 64),  // 32-byte hash of the old network
+			"/tx/Q" + repeat("a", 128),  // address shape
 		}
-		want := `{"error":"invalid transaction hash; expected 0x + 64 hex chars"}`
+		want := `{"error":"invalid transaction hash; expected 0x + 128 hex chars"}`
 		for _, path := range cases {
 			w := serve(t, guardRouter, path)
 			if w.Code != http.StatusBadRequest {
@@ -298,7 +299,7 @@ func TestRequireTxHashParam(t *testing.T) {
 	})
 
 	t.Run("valid hash passes through unmodified", func(t *testing.T) {
-		hash := "0x" + repeat("Ab", 32)
+		hash := "0x" + repeat("Ab", 64)
 		w := serve(t, guardRouter, "/tx/"+hash)
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)

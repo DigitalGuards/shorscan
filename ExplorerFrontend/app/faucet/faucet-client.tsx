@@ -5,7 +5,7 @@ import type { SyntheticEvent, ChangeEvent } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 
-import { formatDuration, NATIVE_UNIT } from '../lib/helpers';
+import { formatDuration, isTxHash, NATIVE_UNIT } from '../lib/helpers';
 import { canonicalizeQrlAddress } from '../lib/qrlAddress';
 import { isRecord, InvalidInputError } from '../lib/guards';
 import {
@@ -26,7 +26,7 @@ function isClaimSuccess(value: unknown): value is ClaimSuccess {
   return (
     isRecord(value) &&
     typeof value.txHash === 'string' &&
-    /^0x[0-9a-fA-F]{64}$/.test(value.txHash) &&
+    isTxHash(value.txHash) &&
     typeof value.amount === 'string' &&
     /^\d+$/.test(value.amount) &&
     typeof value.to === 'string' &&

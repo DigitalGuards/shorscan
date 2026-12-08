@@ -10,27 +10,34 @@ import (
 	"go.uber.org/zap"
 )
 
-// Method signatures for ERC-20/721/1155 contract functions.
+// Method selectors for ERC-20/721/1155 contract functions: the first 4 bytes
+// of the Keccak-512 hash of the canonical signature (Hyperion 0.4.0). The
+// values were computed with @theqrl/web3 6.0.0 encodeFunctionSignature and
+// match the 0.4.0 compiler's method identifiers; TestSelectorsAreKeccak512
+// recomputes them.
 const (
-	SIG_NAME               = "0x06fdde03" // name()
-	SIG_SYMBOL             = "0x95d89b41" // symbol()
-	SIG_DECIMALS           = "0x313ce567" // decimals()
-	SIG_BALANCE            = "0x70a08231" // balanceOf(address)
-	SIG_SUPPLY             = "0x18160ddd" // totalSupply()
-	SIG_SUPPORTS_INTERFACE = "0x01ffc9a7" // supportsInterface(bytes4)
-	SIG_OWNER_OF           = "0x6352211e" // ownerOf(uint256), ERC-721
-	SIG_BALANCE_OF_1155    = "0x00fdd58e" // balanceOf(address,uint256), ERC-1155
-	SIG_TOKEN_URI          = "0xc87b56dd" // tokenURI(uint256), ERC-721Metadata
-	SIG_URI                = "0x0e89341c" // uri(uint256), ERC-1155MetadataURI
-	SIG_CONTRACT_URI       = "0xe8a3d485" // contractURI(), OpenSea convention
+	SIG_NAME               = "0x6061f3fa" // name()
+	SIG_SYMBOL             = "0x2e936c3e" // symbol()
+	SIG_DECIMALS           = "0x8f4754a3" // decimals()
+	SIG_BALANCE            = "0xc8dde194" // balanceOf(address)
+	SIG_SUPPLY             = "0xf3215bfd" // totalSupply()
+	SIG_SUPPORTS_INTERFACE = "0x423fc3bb" // supportsInterface(bytes4)
+	SIG_OWNER_OF           = "0x2f573cc7" // ownerOf(uint256), ERC-721
+	SIG_BALANCE_OF_1155    = "0xb1d89209" // balanceOf(address,uint256), ERC-1155
+	SIG_TOKEN_URI          = "0xac687c46" // tokenURI(uint256), ERC-721Metadata
+	SIG_URI                = "0x02a3793f" // uri(uint256), ERC-1155MetadataURI
+	SIG_CONTRACT_URI       = "0x361847b2" // contractURI(), OpenSea convention
 )
 
-// ERC-165 interface IDs, as the 4-byte XOR of the interface's method selectors.
+// ERC-165 interface IDs, as the 4-byte XOR of the interface's method
+// selectors. These are the EIP-721 and EIP-1155 signatures (uint256 ids and
+// amounts) hashed with Keccak-512, as Hyperion 0.4.0 type(I).interfaceId
+// gives them; TestInterfaceIDsAreSelectorXOR recomputes them.
 var (
-	InterfaceIDERC721          = [4]byte{0x80, 0xac, 0x58, 0xcd}
-	InterfaceIDERC1155         = [4]byte{0xd9, 0xb6, 0x7a, 0x26}
-	InterfaceIDERC721Metadata  = [4]byte{0x5b, 0x5e, 0x13, 0x9f}
-	InterfaceIDERC1155Metadata = [4]byte{0x0e, 0x89, 0x34, 0x1c}
+	InterfaceIDERC721          = [4]byte{0x3a, 0x8c, 0x2d, 0x9a}
+	InterfaceIDERC1155         = [4]byte{0xbb, 0x33, 0x80, 0x2f}
+	InterfaceIDERC721Metadata  = [4]byte{0xe2, 0x9a, 0xe3, 0x82}
+	InterfaceIDERC1155Metadata = [4]byte{0x02, 0xa3, 0x79, 0x3f}
 )
 
 // Canonical TokenStandard values persisted on ContractInfo.TokenStandard.

@@ -73,8 +73,8 @@ func TestQueuePotentialTokenContractCanonicalIngressAndDedupe(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	addressBody := strings.Repeat("A", 128)
-	txHashBody := strings.Repeat("B", 64)
-	blockHashBody := strings.Repeat("C", 64)
+	txHashBody := strings.Repeat("B", 128)
+	blockHashBody := strings.Repeat("C", 128)
 	canonicalAddress := "Q" + strings.ToLower(addressBody)
 	canonicalTxHash := "0x" + strings.ToLower(txHashBody)
 	cleanup := func() {

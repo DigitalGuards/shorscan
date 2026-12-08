@@ -43,6 +43,22 @@ func EnvExplainAuthSettings() (ExplainAuthSettings, error) {
 	return LoadExplainAuthSettings(os.Getenv)
 }
 
+// DefaultDatabaseName is the Mongo database used when MONGO_DB_NAME is unset.
+const DefaultDatabaseName = "qrldata-z"
+
+// DatabaseName returns the Mongo database of this deployment: MONGO_DB_NAME
+// when set, else qrldata-z. A new network gets its own database this way
+// while MONGOURI stays as it is. The syncer, the explorer site's faucet
+// store and the maintenance scripts read the same key. Set it next to
+// MONGOURI: EnvMongoURI loads .env only when MONGOURI is not in the
+// process environment.
+func DatabaseName() string {
+	if name := strings.TrimSpace(os.Getenv("MONGO_DB_NAME")); name != "" {
+		return name
+	}
+	return DefaultDatabaseName
+}
+
 func EnvMongoURI() string {
 	// If MONGOURI is already set (e.g., via Docker), use it directly
 	if uri := os.Getenv("MONGOURI"); uri != "" {

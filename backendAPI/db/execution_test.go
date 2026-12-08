@@ -34,13 +34,13 @@ func TestTransferFromIndexedTransactionExecutionFields(t *testing.T) {
 	block := models.ZondDatabaseBlock{
 		Result: models.Result{
 			Number:    "0x2a",
-			Hash:      "0x" + strings.Repeat("aa", 32),
+			Hash:      "0x" + strings.Repeat("aa", 64),
 			Timestamp: "0x65f00000",
 			Size:      "0x400",
 		},
 	}
 	tx := models.Transaction{
-		Hash:                 "0x" + strings.Repeat("bb", 32),
+		Hash:                 "0x" + strings.Repeat("bb", 64),
 		From:                 "Q" + strings.Repeat("11", 64),
 		To:                   "Q" + strings.Repeat("22", 64),
 		Value:                "0x10",

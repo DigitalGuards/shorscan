@@ -116,7 +116,7 @@ func TestBuildBlockWithdrawalRecords(t *testing.T) {
 	block := models.ZondDatabaseBlock{
 		Result: models.Result{
 			Number:    "0x10",
-			Hash:      "0x" + strings.Repeat("11", 32),
+			Hash:      "0x" + strings.Repeat("11", 64),
 			Timestamp: "0x65f00000",
 			Withdrawals: []models.Withdrawal{
 				{
@@ -184,7 +184,7 @@ func TestParseApprovalFromLog(t *testing.T) {
 	spenderTopic := "0x" + strings.Repeat("bb", 64)
 	spenderCanon := "Q" + strings.Repeat("bb", 64)
 	zeroTopic := "0x" + strings.Repeat("00", 64)
-	txHash := "0x" + strings.Repeat("cd", 32)
+	txHash := "0x" + strings.Repeat("cd", 64)
 	block := models.ZondDatabaseBlock{Result: models.Result{Number: "0x5", Timestamp: "0x65f00010"}}
 
 	// ERC-20 Approval grant

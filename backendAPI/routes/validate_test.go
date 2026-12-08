@@ -15,12 +15,13 @@ func TestIsValidTxHash(t *testing.T) {
 		in   string
 		want bool
 	}{
-		{"canonical 0x + 64 hex", "0x" + repeat("a", 64), true},
-		{"uppercase hex body", "0x" + repeat("AB", 32), true},
-		{"missing 0x prefix", repeat("a", 64), false},
-		{"one char short", "0x" + repeat("a", 63), false},
-		{"one char too long", "0x" + repeat("a", 65), false},
-		{"non-hex char", "0x" + repeat("g", 64), false},
+		{"canonical 0x + 128 hex", "0x" + repeat("a", 128), true},
+		{"uppercase hex body", "0x" + repeat("AB", 64), true},
+		{"missing 0x prefix", repeat("a", 128), false},
+		{"one char short", "0x" + repeat("a", 127), false},
+		{"one char too long", "0x" + repeat("a", 129), false},
+		{"32-byte hash of the old network", "0x" + repeat("a", 64), false},
+		{"non-hex char", "0x" + repeat("g", 128), false},
 		{"address mistaken for hash", "Q" + repeat("a", 128), false},
 		{"empty", "", false},
 		{"mongo-operator injection attempt", `0x"; return true; //`, false},
@@ -50,7 +51,7 @@ func TestIsValidAddressParam(t *testing.T) {
 		{"legacy 20-byte address", "Q" + repeat("a", 40), false},
 		{"too short", "Q" + repeat("a", 127), false},
 		{"too long", "Q" + repeat("a", 129), false},
-		{"tx hash rejected", "0x" + repeat("a", 64), false},
+		{"32-byte value rejected", "0x" + repeat("a", 64), false},
 		{"non-hex body", "Q" + repeat("z", 128), false},
 		{"empty", "", false},
 	}

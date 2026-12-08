@@ -2,8 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 
 jest.mock('server-only', () => ({}));
 
-import { resolveUnknownHash, type FallbackFetch } from './hash-fallback';
+import { lookupQnsNode, resolveUnknownHash, type FallbackFetch } from './hash-fallback';
 
+// A 64-byte block or transaction hash and a 32-byte QNS name hash.
+const HASH =
+  '0x63a27e10b6a9e9632cc642347af28bed042a0b25f83e7399aba66cd6e8f51f0c' +
+  '2ee157162140fedb1d9c40419d9e603fe4592c269520c29b1fef56dca4a695c1';
 const NODE = '0x2874b520ad0679a7c812be276fb0a234ca05373d48a02119afa825be09845e99';
 const OWNER =
   'QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA';
@@ -30,20 +34,17 @@ function fetcherFor(routes: Record<string, ReturnType<typeof respond> | Error>) 
 }
 
 describe('resolveUnknownHash', () => {
-  beforeEach(() => {
-    jest.replaceProperty(process, 'env', { ...process.env, QNS_INTERNAL_TOKEN: '' });
-  });
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   it('returns the block number for a stored block hash', async () => {
     const { fetcher, calls } = fetcherFor({
-      [`http://handler.test/block/${NODE}`]: respond(200, {
-        block: { result: { hash: NODE, number: '0xb6a4' } },
+      [`http://handler.test/block/${HASH}`]: respond(200, {
+        block: { result: { hash: HASH, number: '0xb6a4' } },
       }),
     });
-    await expect(resolveUnknownHash(NODE.toUpperCase().replace('0X', '0x'), HANDLER, fetcher)).resolves.toEqual({
+    await expect(resolveUnknownHash(HASH.toUpperCase().replace('0X', '0x'), HANDLER, fetcher)).resolves.toEqual({
       kind: 'block',
       number: 46756,
     });
@@ -52,15 +53,46 @@ describe('resolveUnknownHash', () => {
 
   it('ignores a block payload whose hash differs', async () => {
     const { fetcher } = fetcherFor({
-      [`http://handler.test/block/${NODE}`]: respond(200, {
-        block: { result: { hash: `0x${'1'.repeat(64)}`, number: '0x1' } },
+      [`http://handler.test/block/${HASH}`]: respond(200, {
+        block: { result: { hash: `0x${'1'.repeat(128)}`, number: '0x1' } },
       }),
     });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
+    await expect(resolveUnknownHash(HASH, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
   });
 
-  it('returns a QNS node with its published name', async () => {
-    const { fetcher } = fetcherFor({
+  it.each([
+    ['a network error', new Error('offline')],
+    ['a 503', respond(503, { error: 'unavailable' })],
+  ])('reports a block check that could not run after %s', async (_label, answer) => {
+    const { fetcher } = fetcherFor({ [`http://handler.test/block/${HASH}`]: answer });
+    await expect(resolveUnknownHash(HASH, HANDLER, fetcher)).resolves.toEqual({ kind: 'unavailable' });
+  });
+
+  it('treats a 404 as no match and asks no QNS question', async () => {
+    const { fetcher, calls } = fetcherFor({
+      [`http://handler.test/block/${HASH}`]: respond(404, { error: 'not found' }),
+    });
+    await expect(resolveUnknownHash(HASH, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
+    expect(calls.map((call) => call.url)).toEqual([`http://handler.test/block/${HASH}`]);
+  });
+
+  it('does nothing without a handler URL', async () => {
+    const { fetcher, calls } = fetcherFor({});
+    await expect(resolveUnknownHash(HASH, '  ', fetcher)).resolves.toEqual({ kind: 'none' });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('lookupQnsNode', () => {
+  beforeEach(() => {
+    jest.replaceProperty(process, 'env', { ...process.env, QNS_INTERNAL_TOKEN: '' });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('returns a QNS node with its published name, asking nothing else', async () => {
+    const { fetcher, calls } = fetcherFor({
       [`http://handler.test/qns/node/${NODE}`]: respond(200, {
         node: NODE,
         owner: OWNER,
@@ -68,10 +100,11 @@ describe('resolveUnknownHash', () => {
         name: 'alice.qrl',
       }),
     });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({
+    await expect(lookupQnsNode(NODE, HANDLER, fetcher)).resolves.toEqual({
       kind: 'qns',
       record: { node: NODE, owner: OWNER, resolver: RESOLVER, name: 'alice.qrl' },
     });
+    expect(calls.map((call) => call.url)).toEqual([`http://handler.test/qns/node/${NODE}`]);
   });
 
   it('accepts a QNS node without a name or resolver', async () => {
@@ -83,7 +116,7 @@ describe('resolveUnknownHash', () => {
         name: null,
       }),
     });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({
+    await expect(lookupQnsNode(NODE, HANDLER, fetcher)).resolves.toEqual({
       kind: 'qns',
       record: { node: NODE, owner: OWNER, resolver: null, name: null },
     });
@@ -97,49 +130,36 @@ describe('resolveUnknownHash', () => {
     ['a malformed resolver', { node: NODE, owner: OWNER, resolver: 'Q12', name: null }],
   ])('rejects a QNS payload with %s', async (_label, payload) => {
     const { fetcher } = fetcherFor({ [`http://handler.test/qns/node/${NODE}`]: respond(200, payload) });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
+    await expect(lookupQnsNode(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
   });
 
-  it('reports a check that could not run', async () => {
-    const { fetcher, calls } = fetcherFor({
-      [`http://handler.test/block/${NODE}`]: new Error('offline'),
-      [`http://handler.test/qns/node/${NODE}`]: respond(503, { error: 'QNS resolution is not configured' }),
-    });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'unavailable' });
-    expect(calls.map((call) => call.url)).toEqual([
-      `http://handler.test/block/${NODE}`,
-      `http://handler.test/qns/node/${NODE}`,
-    ]);
+  it.each([
+    ['a network error', new Error('offline')],
+    ['a 503', respond(503, { error: 'QNS resolution is not configured' })],
+  ])('reports a node check that could not run after %s', async (_label, answer) => {
+    const { fetcher } = fetcherFor({ [`http://handler.test/qns/node/${NODE}`]: answer });
+    await expect(lookupQnsNode(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'unavailable' });
   });
 
-  it('treats a QNS 503 alone as unavailable', async () => {
+  it('treats a 404 as no match', async () => {
     const { fetcher } = fetcherFor({
-      [`http://handler.test/block/${NODE}`]: respond(404, { error: 'not found' }),
-      [`http://handler.test/qns/node/${NODE}`]: respond(503, { error: 'QNS resolution is not configured' }),
-    });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'unavailable' });
-  });
-
-  it('treats two 404 answers as no match', async () => {
-    const { fetcher } = fetcherFor({
-      [`http://handler.test/block/${NODE}`]: respond(404, { error: 'not found' }),
       [`http://handler.test/qns/node/${NODE}`]: respond(404, { error: 'QNS node has no owner' }),
     });
-    await expect(resolveUnknownHash(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
+    await expect(lookupQnsNode(NODE, HANDLER, fetcher)).resolves.toEqual({ kind: 'none' });
   });
 
   it('sends no internal QNS header, so the per-IP limit applies', async () => {
     const token = 'test-internal-value';
     jest.replaceProperty(process, 'env', { ...process.env, QNS_INTERNAL_TOKEN: token });
     const { fetcher, calls } = fetcherFor({});
-    await resolveUnknownHash(NODE, HANDLER, fetcher);
+    await lookupQnsNode(NODE, HANDLER, fetcher);
+    expect(calls).toHaveLength(1);
     expect(calls[0].init?.headers).toBeUndefined();
-    expect(calls[1].init?.headers).toBeUndefined();
   });
 
   it('does nothing without a handler URL', async () => {
     const { fetcher, calls } = fetcherFor({});
-    await expect(resolveUnknownHash(NODE, '  ', fetcher)).resolves.toEqual({ kind: 'none' });
+    await expect(lookupQnsNode(NODE, '  ', fetcher)).resolves.toEqual({ kind: 'none' });
     expect(calls).toHaveLength(0);
   });
 });

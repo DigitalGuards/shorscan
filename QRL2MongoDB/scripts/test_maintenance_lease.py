@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 
 from scripts import maintenance_lease
 
@@ -49,12 +51,18 @@ class FakeClient:
         self.database = FakeDatabase(collection)
 
     def __getitem__(self, name):
-        if name != maintenance_lease.LEASE_DATABASE:
+        if name != maintenance_lease.database_name():
             raise KeyError(name)
         return self.database
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_database_name_defaults_and_reads_mongo_db_name(self):
+        with patch.dict(os.environ, {"MONGO_DB_NAME": ""}):
+            self.assertEqual(maintenance_lease.database_name(), "qrldata-z")
+        with patch.dict(os.environ, {"MONGO_DB_NAME": " qrldata-net2 "}):
+            self.assertEqual(maintenance_lease.database_name(), "qrldata-net2")
+
     def test_requires_explicit_mongo_uri(self):
         with self.assertRaises(maintenance_lease.MaintenanceLeaseError):
             maintenance_lease.require_mongo_uri({})

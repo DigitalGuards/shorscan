@@ -112,7 +112,7 @@ func handleBlocks(c *gin.Context) {
 }
 
 // handleBlock serves GET /block/:query, the block detail endpoint. The
-// query is a block number (decimal or 0x hex) or a 0x + 64 hex block hash.
+// query is a block number (decimal or 0x hex) or a 0x + 128 hex block hash.
 func handleBlock(c *gin.Context) {
 	blockStr := c.Param("query")
 

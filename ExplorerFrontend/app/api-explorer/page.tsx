@@ -1,5 +1,6 @@
 import { pageTitle, SITE_NAME, SITE_ORIGIN, siteUrl, canonicalUrl } from '../lib/site';
 import { isRecord, isArray } from '../lib/guards';
+import { functionSelectorOf } from '../lib/helpers';
 import type { Metadata } from 'next';
 import { sharedMetadata } from '../lib/seo/metaData';
 import { getTaggedEndpoints, renderOpenApiSpec } from '../lib/openapi';
@@ -40,7 +41,11 @@ const BASE_URL = siteUrl('/api');
 // commands and Try-it links look like real traffic.
 const EXAMPLE_WALLET = 'Q' + '20'.repeat(64);
 const EXAMPLE_CONTRACT = 'Q' + '30'.repeat(64);
-const EXAMPLE_TX = '0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d';
+const EXAMPLE_TX =
+  '0x9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d' +
+  '2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f';
+// Keccak-512 selector of name(), the read the /api/contract/call example makes.
+const EXAMPLE_CALL_DATA = functionSelectorOf('name()');
 
 /** Path-parameter example values, keyed by spec path. */
 const PATH_EXAMPLES: Partial<Record<string, Partial<Record<string, string>>>> = {
@@ -76,7 +81,7 @@ const QUERY_EXAMPLES: Partial<Record<string, string>> = {
 const POST_CURL: Partial<Record<string, string>> = {
   '/api/getBalance': `curl -s -X POST "${siteUrl('/api/getBalance')}" --data-urlencode "address=${EXAMPLE_WALLET}"`,
   '/api/contract/verify': `curl -s -X POST "${siteUrl('/api/contract/verify')}" -H "Content-Type: application/json" -d '{"address":"${EXAMPLE_CONTRACT}","sourceCode":"<contract source>","contractName":"ExampleToken"}'`,
-  '/api/contract/call': `curl -s -X POST "${siteUrl('/api/contract/call')}" -H "Content-Type: application/json" -d '{"to":"${EXAMPLE_CONTRACT}","data":"0x06fdde03"}'`,
+  '/api/contract/call': `curl -s -X POST "${siteUrl('/api/contract/call')}" -H "Content-Type: application/json" -d '{"to":"${EXAMPLE_CONTRACT}","data":"${EXAMPLE_CALL_DATA}"}'`,
   '/api/contract/explain/{address}': `curl -s -X POST "${siteUrl(`/api/contract/explain/${EXAMPLE_CONTRACT}`)}"`,
   '/faucet/claim': `curl -s -X POST "${siteUrl('/faucet/claim')}" -H "Content-Type: application/json" -d '{"address":"${EXAMPLE_WALLET}","turnstileToken":"<turnstile-token>"}'`,
 };

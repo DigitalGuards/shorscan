@@ -11,24 +11,27 @@ import (
 
 // Token-transfer event signatures.
 //
+// Topic 0 of an event is the whole 64-byte Keccak-512 hash of its canonical
+// signature (Hyperion 0.4.0 and the QRL 2.0 node). The values were computed
+// with @theqrl/web3 6.0.0 encodeEventSignature and match the topics the 0.4.0
+// compiler emits; TestEventSignaturesAreKeccak512 recomputes them.
+//
 // ERC-20 and ERC-721 share the same Transfer(address,address,uint256) hash;
 // disambiguation is by topic count (3 vs 4) and confirmed against the
 // contract's ERC-165 declaration in DetectContractType.
 const (
-	logTopicHashPadding          = "0000000000000000000000000000000000000000000000000000000000000000"
-	TransferEventSignature       = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef" + logTopicHashPadding
-	TransferSingleEventSignature = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62" + logTopicHashPadding
-	// keccak256("TransferBatch(address,address,address,uint256[],uint256[])").
-	// The earlier value (…b50af327f5f6b67…) was a typo, so qrl_getLogs filtered
-	// by it never returned TransferBatch logs and the explorer silently dropped
-	// every ERC-1155 batch mint / batch transfer.
-	TransferBatchEventSignature = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb" + logTopicHashPadding
+	// Transfer(address,address,uint256)
+	TransferEventSignature = "0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3"
+	// TransferSingle(address,address,address,uint256,uint256)
+	TransferSingleEventSignature = "0xbbae5769bbebfb0acbb57564a456cd487cbd450b13c7edba69350d23e6b89f5c40bc87146878913c7a80687c62a4c0d87c9366ab3ec4868190376ff98aeb0d4d"
+	// TransferBatch(address,address,address,uint256[],uint256[])
+	TransferBatchEventSignature = "0x931097b05163491c235259a862a2279488c145b72924dfe9d758ef4ef7c733d5b2891b550c7e38ce9a9fc9d361ac0474da7db8805cabcd72985d10d9d6eae8d2"
 
-	// Standard token approval event signatures (QRVM64 right-padded 64-byte topics).
-	// keccak256("Approval(address,address,uint256)")
-	ApprovalEventSignature = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925" + logTopicHashPadding
-	// keccak256("ApprovalForAll(address,address,bool)")
-	ApprovalForAllEventSignature = "0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31" + logTopicHashPadding
+	// Standard token approval event signatures.
+	// Approval(address,address,uint256)
+	ApprovalEventSignature = "0xa0ceef1c46d08e5d34bfcac8d96ece6543d15cb4d1d1a30060964bd76e911c16b7470aab91df2b2cdaa76a78f29e8b6e1de645937473516cf633b2be75dbd8fb"
+	// ApprovalForAll(address,address,bool)
+	ApprovalForAllEventSignature = "0x93252639b8db40eb8631a6f40aac12bbc5b600d4618b9d29a8f6fc36b9d9d3e2674533795f5b86a37b8b328362e0c588e35842d45b61d071fdc7c27b3bb4d9e9"
 )
 
 // ProcessTransferLogs processes ERC-20 Transfer events emitted by one exact

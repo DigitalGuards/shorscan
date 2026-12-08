@@ -69,8 +69,8 @@ func TestQRVM64CallDataMatchesSDKFraming(t *testing.T) {
 	paddedNode := "efe3586aa9a851831a32d38044822af21cc5380e38f05cdc0dd562b4cfada103" +
 		strings.Repeat("0", 64)
 	cases := map[string]string{
-		resolverCallData(node): "0x0178b8bf" + paddedNode,
-		addrCallData(node):     "0x3b3b57de" + paddedNode,
+		resolverCallData(node): "0xca378e35" + paddedNode,
+		addrCallData(node):     "0x7714d97b" + paddedNode,
 	}
 	for got, want := range cases {
 		if got != want {

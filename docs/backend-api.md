@@ -172,7 +172,7 @@ Paginated list of latest blocks.
 - Projection includes: `number`, `timestamp`, `hash`, `transactions`.
 
 #### `GET /block/:query`
-Single block by number or hash. Accepts decimal (`420`) and hex (`0x1a4`) block numbers, and a block hash written as `0x` followed by 64 hex characters. Hash lookups match completed blocks through the `result_hash` index and return `404` when no stored block carries that hash.
+Single block by number or hash. Accepts decimal (`420`) and hex (`0x1a4`) block numbers, and a block hash written as `0x` followed by 128 hex characters (a 64-byte Keccak-512 hash since the QRL 2.0 relaunch). Hash lookups match completed blocks through the `result_hash` index and return `404` when no stored block carries that hash.
 
 **Response:**
 ```json
@@ -265,7 +265,7 @@ Paginated network-wide transactions list.
 - BlockNumber is converted from hex to decimal in JSON output.
 
 #### `GET /tx/:query`
-Single transaction by hash.
+Single transaction by hash: `0x` followed by 128 hex characters. Any other shape returns `400` with `invalid transaction hash; expected 0x + 128 hex chars`. The same rule applies to `/coinbase/:query`, `/pending-transaction/:hash` and `/pending-tx-eta/:hash`.
 
 **Response:**
 ```json
@@ -510,7 +510,7 @@ Look up a QNS name hash: a 32-byte EIP-137 namehash node written as `0x` followe
 
 A missing resolver returns `resolver: null` and `name: null`. A name call that reverts or fails another deterministic VM check, an empty or malformed name record, and a name whose namehash differs from the node all return `name: null`. The route shares the deployment check and 15-second cache of the other QNS routes, and has its own per-IP bucket: burst 60, refilling 60 per minute, with the same optional internal caller bypass.
 
-The explorer's transaction page uses this route together with `GET /block/:query`: when a `0x` + 64 hex search matches no transaction, a block hash redirects to its block page and an owned QNS node shows its name, owner and resolver.
+The explorer's transaction page uses this route for a `0x` + 64 hex value, which since the relaunch can only be a QNS node: an owned node shows its name, owner and resolver. A `0x` + 128 hex value is a hash: when it matches no transaction, `GET /block/:query` is asked, and a block hash redirects to its block page.
 
 #### `GET /walletdistribution/:query`
 Count wallets with balance greater than the specified threshold (in units of 1e12 wei).
@@ -897,14 +897,14 @@ Per-block gas timeseries used by the `/gas` page charts. The syncer maintains a 
 
 ## Database Collections & Query Patterns
 
-All collections are in the `qrldata-z` database. Collection references are initialized as package-level variables in `configs/const.go`.
+All collections are in the `qrldata-z` database, or the one `MONGO_DB_NAME` names. Collection references are initialized as package-level variables in `configs/const.go`.
 
 ### Core Collections
 
 | Collection | Purpose | Key Query Patterns |
 |------------|---------|-------------------|
 | `blocks` | Full block data (header + transactions) | Find by `result.number` (hex), `result.hash`; sorted by `result.timestamp` desc |
-| `transfer` | Individual transaction records | Find by `txHash` (byte array) |
+| `transfer` | Individual transaction records | Find by `txHash` (string) |
 | `transactionByAddress` | Indexed transactions by address | Find by exact canonical `from`/`to` keys (`Q` + 128 lowercase hex); sorted by `timeStamp` desc |
 | `internalTransactionByAddress` | Internal transactions (contract calls) | Find by exact canonical `from`/`to` keys (`Q` + 128 lowercase hex); sorted by `blockTimestamp` desc |
 | `addresses` | Wallet balances and metadata | Find by exact `id` (`Q` + 128 lowercase hex); sorted by `balance` desc for richlist |
@@ -1175,6 +1175,7 @@ type PendingTransaction struct {
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `MONGOURI` | Yes | -- | Replica-set-aware MongoDB connection string, for example `mongodb://localhost:27017/qrldata-z?replicaSet=rs0` |
+| `MONGO_DB_NAME` | No | `qrldata-z` | Database name. Give each network its own database; the syncer, the explorer site and the maintenance scripts read the same key. Set it next to `MONGOURI`, because the `.env` file is read only when `MONGOURI` is not in the environment. |
 | `NODE_URL` | No | `http://127.0.0.1:8545` | Zond node RPC endpoint used for balance and configured QNS reads |
 | `QNS_REGISTRY_ADDRESS` | No | -- | Deployed QNS registry as a non-zero QIP-55 address. Both deployment variables are required to enable QNS lookups. |
 | `QNS_EXPECTED_CHAIN_ID` | No | -- | Expected registry deployment chain ID in decimal or `0x` hex. Checked against `qrl_chainId` before resolution. |
@@ -1198,7 +1199,7 @@ HTTP_PORT=:8080
 
 ### MongoDB Setup
 
-- **Database name:** `qrldata-z`
+- **Database name:** `qrldata-z`, or the value of `MONGO_DB_NAME`
 - **Connection:** Via `MONGOURI` environment variable
 - **Topology:** Replica set or sharded cluster with transaction support. Contract-verification commits and synchronizer reorg rollback use multi-document transactions.
 - **Connection singleton:** Uses `sync.Once` to ensure single connection across the application

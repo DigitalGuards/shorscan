@@ -86,7 +86,7 @@ func bootstrap(client *mongo.Client) error {
 	var err error
 
 	// Initialize collections with validators
-	db := client.Database("qrldata-z")
+	db := client.Database(DatabaseName())
 
 	// Daily Transactions Volume
 	volumeValidator := bson.M{
@@ -766,7 +766,7 @@ func initializeCollections(db *mongo.Database) {
 
 // Getting database collections
 func GetCollection(client *mongo.Client, collectionName string) *mongo.Collection {
-	collection := client.Database("qrldata-z").Collection(collectionName)
+	collection := client.Database(DatabaseName()).Collection(collectionName)
 	return collection
 }
 
@@ -813,7 +813,7 @@ func GetListCollectionNames(client *mongo.Client) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	result, err := client.Database("qrldata-z").ListCollectionNames(ctx, bson.D{})
+	result, err := client.Database(DatabaseName()).ListCollectionNames(ctx, bson.D{})
 	if err != nil {
 		if Logger != nil {
 			Logger.Error("Failed to list MongoDB collection names", zap.Error(err))

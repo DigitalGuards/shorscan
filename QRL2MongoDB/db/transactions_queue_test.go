@@ -138,8 +138,8 @@ func TestPendingTokenQueueStopSignal(t *testing.T) {
 
 func TestNewPendingTokenContractWorkCanonicalizesIdentity(t *testing.T) {
 	addressBody := strings.Repeat("A", 128)
-	txHashBody := strings.Repeat("B", 64)
-	blockHashBody := strings.Repeat("C", 64)
+	txHashBody := strings.Repeat("B", 128)
+	blockHashBody := strings.Repeat("C", 128)
 	work, err := newPendingTokenContractWork(
 		"0X"+addressBody,
 		&models.Transaction{
@@ -164,7 +164,7 @@ func TestNewPendingTokenContractWorkCanonicalizesIdentity(t *testing.T) {
 
 func TestNewPendingTokenContractWorkRejectsMissingIdentity(t *testing.T) {
 	validAddress := "Q" + strings.Repeat("1", 128)
-	validTxHash := "0x" + strings.Repeat("2", 64)
+	validTxHash := "0x" + strings.Repeat("2", 128)
 	tests := []struct {
 		name      string
 		address   string
@@ -194,8 +194,8 @@ func TestNewPendingTokenContractWorkRejectsMissingIdentity(t *testing.T) {
 
 func pendingTokenIdentityFixture() (pendingTokenContractWork, *models.TransactionReceipt) {
 	contract := "Q" + strings.Repeat("1", 128)
-	txHash := "0x" + strings.Repeat("2", 64)
-	blockHash := "0x" + strings.Repeat("3", 64)
+	txHash := "0x" + strings.Repeat("2", 128)
+	blockHash := "0x" + strings.Repeat("3", 128)
 	work := pendingTokenContractWork{
 		ContractAddress: contract,
 		TxHash:          txHash,
@@ -218,7 +218,7 @@ func TestValidatePendingTokenReceiptIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	receipt.Result.TransactionHash = "0x" + strings.Repeat("4", 64)
+	receipt.Result.TransactionHash = "0x" + strings.Repeat("4", 128)
 	if err := validatePendingTokenReceiptIdentity(work, receipt); err == nil ||
 		!strings.Contains(err.Error(), "does not match queued hash") {
 		t.Fatalf("mismatched receipt error = %v", err)
@@ -234,7 +234,7 @@ func TestValidatePendingTokenReceiptRejectsUnboundLog(t *testing.T) {
 		Address:         work.ContractAddress,
 		TransactionHash: work.TxHash,
 		BlockNumber:     work.BlockNumber,
-		BlockHash:       "0x" + strings.Repeat("4", 64),
+		BlockHash:       "0x" + strings.Repeat("4", 128),
 		LogIndex:        "0x0",
 	}}
 	if err := validatePendingTokenReceiptIdentity(work, receipt); err == nil ||

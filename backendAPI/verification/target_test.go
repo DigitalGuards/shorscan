@@ -13,9 +13,9 @@ import (
 func validVerificationTarget() models.VerificationTarget {
 	return models.VerificationTarget{
 		Address:             "Q" + strings.Repeat("a", 128),
-		CreationTransaction: "0x" + strings.Repeat("b", 64),
+		CreationTransaction: "0x" + strings.Repeat("b", 128),
 		CreationBlockNumber: "0x10",
-		CreationBlockHash:   "0x" + strings.Repeat("c", 64),
+		CreationBlockHash:   "0x" + strings.Repeat("c", 128),
 		ChainID:             "0x539",
 		DeployedCodeSHA256:  strings.Repeat("d", 64),
 	}
@@ -46,8 +46,10 @@ func TestValidateVerificationTargetRequiresCanonicalIdentity(t *testing.T) {
 		"short address":           func(target *models.VerificationTarget) { target.Address = "Qabc" },
 		"uppercase address":       func(target *models.VerificationTarget) { target.Address = "Q" + strings.Repeat("A", 128) },
 		"noncanonical block":      func(target *models.VerificationTarget) { target.CreationBlockNumber = "0x010" },
-		"block hash lacks prefix": func(target *models.VerificationTarget) { target.CreationBlockHash = strings.Repeat("c", 64) },
-		"uppercase transaction":   func(target *models.VerificationTarget) { target.CreationTransaction = "0x" + strings.Repeat("B", 64) },
+		"block hash lacks prefix": func(target *models.VerificationTarget) { target.CreationBlockHash = strings.Repeat("c", 128) },
+		"32-byte block hash":      func(target *models.VerificationTarget) { target.CreationBlockHash = "0x" + strings.Repeat("c", 64) },
+		"uppercase transaction":   func(target *models.VerificationTarget) { target.CreationTransaction = "0x" + strings.Repeat("B", 128) },
+		"32-byte transaction":     func(target *models.VerificationTarget) { target.CreationTransaction = "0x" + strings.Repeat("b", 64) },
 		"malformed code digest":   func(target *models.VerificationTarget) { target.DeployedCodeSHA256 = strings.Repeat("z", 64) },
 	} {
 		t.Run(name, func(t *testing.T) {

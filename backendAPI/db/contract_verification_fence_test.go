@@ -47,9 +47,9 @@ func verificationFenceFixture() (models.VerificationTarget, models.ContractInfo)
 	address := "Q" + strings.Repeat("a", 128)
 	target := models.VerificationTarget{
 		Address:             address,
-		CreationTransaction: "0x" + strings.Repeat("b", 64),
+		CreationTransaction: "0x" + strings.Repeat("b", 128),
 		CreationBlockNumber: "0x10",
-		CreationBlockHash:   "0x" + strings.Repeat("c", 64),
+		CreationBlockHash:   "0x" + strings.Repeat("c", 128),
 		ChainID:             "0x539",
 		DeployedCodeSHA256:  strings.Repeat("d", 64),
 	}
@@ -92,7 +92,7 @@ func TestVerificationCommitFailsClosedWhenMatchedRowIsReplaced(t *testing.T) {
 		"deleted": func(*models.ContractInfo) *models.ContractInfo { return nil },
 		"recreated at a new canonical block": func(contract *models.ContractInfo) *models.ContractInfo {
 			recreated := *contract
-			recreated.CreationBlockHash = "0x" + strings.Repeat("e", 64)
+			recreated.CreationBlockHash = "0x" + strings.Repeat("e", 128)
 			return &recreated
 		},
 		"recreated with different runtime code": func(contract *models.ContractInfo) *models.ContractInfo {

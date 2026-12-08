@@ -132,7 +132,7 @@ func TestGetTokenInfoStrictAcceptsMetadataLightERC20(t *testing.T) {
 }
 
 func TestExactBlockContractCallParamsUseHashSelector(t *testing.T) {
-	blockHash := "0x" + strings.Repeat("a", 64)
+	blockHash := "0x" + strings.Repeat("a", 128)
 	params, err := exactBlockContractCallParams(aliceAddr, SIG_SUPPLY, blockHash)
 	if err != nil {
 		t.Fatal(err)

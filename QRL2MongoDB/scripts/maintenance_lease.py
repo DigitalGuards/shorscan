@@ -23,9 +23,20 @@ except ModuleNotFoundError:
 
 LEASE_ID = "chain-indexer"
 LEASE_COLLECTION = "syncer_leases"
-LEASE_DATABASE = "qrldata-z"
+DEFAULT_DATABASE = "qrldata-z"
 DEFAULT_LEASE_TTL_SECONDS = 120
 MONGO_OPERATION_TIMEOUT_MS = 5_000
+
+
+def database_name():
+    """Return the chain-index database: MONGO_DB_NAME when set, else qrldata-z.
+
+    Same key and default as the syncer (configs.DatabaseName). The lease and
+    the chain index live in one database, so a deployment that gives a new
+    network its own database sets MONGO_DB_NAME for the syncer and for these
+    scripts alike. Read at call time, after the scripts load their .env file.
+    """
+    return os.getenv("MONGO_DB_NAME", "").strip() or DEFAULT_DATABASE
 
 
 class MaintenanceLeaseError(RuntimeError):
@@ -195,7 +206,7 @@ class MaintenanceLease:
         if not tool_name or ttl_seconds < 1:
             raise ValueError("tool_name and a positive lease TTL are required")
         self._client = client
-        self._collection = client[LEASE_DATABASE][LEASE_COLLECTION]
+        self._collection = client[database_name()][LEASE_COLLECTION]
         self._ttl_seconds = ttl_seconds
         self._renewal_interval_seconds = (
             renewal_interval_seconds

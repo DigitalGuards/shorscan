@@ -64,25 +64,38 @@ async function startFakeNode(chainId: bigint): Promise<FakeNode> {
       case 'qrl_call':
         return '0x';
       case 'qrl_getBlockByNumber':
+        // The field set and widths of a block from a node of the relaunched
+        // network: hashes, roots and prevRandao are 64 bytes.
         return {
           number: '0x10',
-          hash: `0x${'11'.repeat(32)}`,
-          parentHash: `0x${'00'.repeat(32)}`,
+          hash: `0x${'11'.repeat(64)}`,
+          parentHash: `0x${'00'.repeat(64)}`,
           baseFeePerGas: `0x${BASE_FEE.toString(16)}`,
+          extraData: '0x',
           gasLimit: '0x1c9c380',
           gasUsed: '0x0',
+          logsBloom: `0x${'00'.repeat(256)}`,
+          miner: `Q${'00'.repeat(64)}`,
+          prevRandao: `0x${'33'.repeat(64)}`,
+          receiptsRoot: `0x${'44'.repeat(64)}`,
+          size: '0x2a0',
+          stateRoot: `0x${'55'.repeat(64)}`,
           timestamp: '0x1',
           transactions: [],
+          transactionsRoot: `0x${'44'.repeat(64)}`,
+          withdrawals: [],
+          withdrawalsRoot: `0x${'66'.repeat(64)}`,
         };
       case 'qrl_sendRawTransaction': {
         const raw = params[0];
         if (typeof raw !== 'string') throw new Error('fixture: bad broadcast');
         broadcasts.push(raw);
-        const hash = web3Package.utils.keccak256(raw);
+        // A transaction hash is the Keccak-512 hash of the signed bytes.
+        const hash = web3Package.utils.keccak512(raw);
         receipts.set(hash, {
           transactionHash: hash,
           transactionIndex: '0x0',
-          blockHash: `0x${'22'.repeat(32)}`,
+          blockHash: `0x${'22'.repeat(64)}`,
           blockNumber: '0x11',
           from: `Q${'00'.repeat(64)}`,
           to: null,
