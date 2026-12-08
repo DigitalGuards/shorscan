@@ -339,7 +339,7 @@ func TestQNSReverseRouteSharesForwardCache(t *testing.T) {
 				var mu sync.Mutex
 				forwardCalls, reverseCalls := 0, 0
 				forwardNode := qns.Namehash("alice.qrl")
-				forwardResolverData := "0x0178b8bf" + hex.EncodeToString(forwardNode[:]) + strings.Repeat("0", 64)
+				forwardResolverData := "0xca378e35" + hex.EncodeToString(forwardNode[:]) + strings.Repeat("0", 64)
 				router := newQNSTestRouter(func(ctx context.Context, method string, params []interface{}) (json.RawMessage, *db.RPCError, error) {
 					mu.Lock()
 					defer mu.Unlock()
@@ -356,7 +356,7 @@ func TestQNSReverseRouteSharesForwardCache(t *testing.T) {
 						if record == "missing resolver" {
 							return qnsRawString("0x"), nil, nil
 						}
-					case strings.HasPrefix(data, "0x3b3b57de"):
+					case strings.HasPrefix(data, "0x7714d97b"):
 						forwardCalls++
 						address := "0x" + strings.Repeat("a", 128)
 						if record == "mismatch" {
@@ -365,7 +365,7 @@ func TestQNSReverseRouteSharesForwardCache(t *testing.T) {
 							address = "0x"
 						}
 						return qnsRawString(address), nil, nil
-					case strings.HasPrefix(data, "0x691f3431"):
+					case strings.HasPrefix(data, "0x0119ae68"):
 						reverseCalls++
 						return qnsRawString(qnsEncodedName("ALICE.QRL")), nil, nil
 					default:
@@ -694,7 +694,7 @@ func TestQNSResolveRouteTransportFailuresAreUncached502s(t *testing.T) {
 					case "qrl_call":
 						step, result = 2, "0x"+strings.Repeat("2", 128)
 						data := params[0].(map[string]interface{})["data"].(string)
-						if strings.HasPrefix(data, "0x3b3b57de") {
+						if strings.HasPrefix(data, "0x7714d97b") {
 							step = 3
 						}
 					}
@@ -808,7 +808,7 @@ func TestQNSResolveRouteCachesResolverExecutionFailures(t *testing.T) {
 				case "qrl_call":
 					step, result = 2, "0x"+strings.Repeat("2", 128)
 					data := params[0].(map[string]interface{})["data"].(string)
-					if strings.HasPrefix(data, "0x3b3b57de") {
+					if strings.HasPrefix(data, "0x7714d97b") {
 						step = 3
 					}
 				}

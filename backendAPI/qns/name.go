@@ -18,10 +18,14 @@ const (
 	MaxNameBytes = 255
 	abiWordHex   = 128
 
-	ownerSelector    = "02571be3"
-	resolverSelector = "0178b8bf"
-	addrSelector     = "3b3b57de"
-	nameSelector     = "691f3431"
+	// Selectors are the first 4 bytes of the Keccak-512 hash of
+	// owner(bytes32), resolver(bytes32), addr(bytes32) and name(bytes32)
+	// (Hyperion 0.4.0 and @theqrl/web3 6.0.0). The name hash below stays
+	// Keccak-256, as the registry computes it.
+	ownerSelector    = "725cf7e7"
+	resolverSelector = "ca378e35"
+	addrSelector     = "7714d97b"
+	nameSelector     = "0119ae68"
 )
 
 var ErrInvalidName = errors.New("invalid QNS name")
