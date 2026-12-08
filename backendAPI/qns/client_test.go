@@ -181,8 +181,8 @@ func TestResolveNameUsesSDKCallsAndCanonicalizesAddress(t *testing.T) {
 	config := testConfig(t)
 	deployment := Deployment{registryAddress: config.registryAddress, expectedChainID: "1337"}
 	node := "efe3586aa9a851831a32d38044822af21cc5380e38f05cdc0dd562b4cfada103"
-	wantResolverData := "0x0178b8bf" + node + strings.Repeat("0", 64)
-	wantAddrData := "0x3b3b57de" + node + strings.Repeat("0", 64)
+	wantResolverData := "0xca378e35" + node + strings.Repeat("0", 64)
+	wantAddrData := "0x7714d97b" + node + strings.Repeat("0", 64)
 	resolver := "Q" + strings.Repeat("2", 128)
 
 	var calls []map[string]interface{}

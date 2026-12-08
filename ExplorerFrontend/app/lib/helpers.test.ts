@@ -17,23 +17,26 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { keccak_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { encodeEventSignature, encodeFunctionSignature } from '@theqrl/web3-qrl-abi';
 import {
   decodeEventLog,
   decodeTokenTransferInput,
   decodeContractCall,
+  eventTopicOf,
+  functionSelectorOf,
 } from './helpers';
 
 // Helpers ────────────────────────────────────────────────────────────────
 
-// Mirrors the production selector/topic computation (keccak256 of the utf8
-// canonical signature) so tests construct inputs the same way helpers.ts does.
-const keccakHex = (sig: string): string => bytesToHex(keccak_256(utf8ToBytes(sig)));
+// The library is the oracle for selectors and topics: @theqrl/web3-qrl-abi
+// 4.0.1 hashes a canonical signature with Keccak-512, as Hyperion 0.4.0 does,
+// and shares no code with helpers.ts.
+const selectorOf = (sig: string): string => encodeFunctionSignature(sig);
+const topicOf = (sig: string): string => encodeEventSignature(sig);
 
 const ABI_WORD_HEX_LENGTH = 128;
 const UINT256_HEX_LENGTH = 64;
-const EVENT_TOPIC_PADDING = '0'.repeat(64);
 
 // A native QIP-55 address occupies a complete 64-byte word.
 function addrTopic(hex128: string): string {
@@ -54,25 +57,61 @@ function fixedBytesSlot(hex: string): string {
   return '0x' + hex.padEnd(ABI_WORD_HEX_LENGTH, '0');
 }
 
-const TOPIC_TRANSFER =
-  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' +
-  EVENT_TOPIC_PADDING;
-const TOPIC_APPROVAL =
-  '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925' +
-  EVENT_TOPIC_PADDING;
-const TOPIC_APPROVAL_FOR_ALL =
-  '0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31' +
-  EVENT_TOPIC_PADDING;
-const TOPIC_TRANSFER_SINGLE =
-  '0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62' +
-  EVENT_TOPIC_PADDING;
-const TOPIC_TRANSFER_BATCH =
-  '0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb' +
-  EVENT_TOPIC_PADDING;
+const TOPIC_TRANSFER = topicOf('Transfer(address,address,uint256)');
+const TOPIC_APPROVAL = topicOf('Approval(address,address,uint256)');
+const TOPIC_APPROVAL_FOR_ALL = topicOf('ApprovalForAll(address,address,bool)');
+const TOPIC_TRANSFER_SINGLE = topicOf('TransferSingle(address,address,address,uint256,uint256)');
+const TOPIC_TRANSFER_BATCH = topicOf('TransferBatch(address,address,address,uint256[],uint256[])');
+
+const SEL_TRANSFER = selectorOf('transfer(address,uint256)');
+const SEL_TRANSFER_FROM = selectorOf('transferFrom(address,address,uint256)');
+const SEL_SAFE_TRANSFER_FROM = selectorOf('safeTransferFrom(address,address,uint256)');
+const SEL_SAFE_TRANSFER_FROM_DATA = selectorOf('safeTransferFrom(address,address,uint256,bytes)');
+const SEL_SAFE_TRANSFER_FROM_1155 = selectorOf(
+  'safeTransferFrom(address,address,uint256,uint256,bytes)'
+);
+const SEL_SAFE_BATCH_TRANSFER_FROM = selectorOf(
+  'safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)'
+);
+const SEL_SET_APPROVAL_FOR_ALL = selectorOf('setApprovalForAll(address,bool)');
 
 const ADDR_A = 'a'.repeat(128);
 const ADDR_B = 'b'.repeat(128);
 const ADDR_C = 'c'.repeat(128);
+
+describe('Keccak-512 signatures', () => {
+  // Known answers printed by hypc 0.4.0 (--hashes), so a library and a
+  // helper that drift together still fail here.
+  it('match the compiler for token selectors and topics', () => {
+    expect(SEL_TRANSFER).toBe('0xc230b8c8');
+    expect(SEL_SET_APPROVAL_FOR_ALL).toBe('0x4f39e80f');
+    expect(TOPIC_TRANSFER).toBe(
+      '0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef' +
+        '63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3'
+    );
+    expect(functionSelectorOf('transfer(address,uint256)')).toBe(SEL_TRANSFER);
+    expect(eventTopicOf('Transfer(address,address,uint256)')).toBe(TOPIC_TRANSFER);
+  });
+
+  it('hash a bare uint as uint512, as the compiler does', () => {
+    const abi = JSON.stringify([
+      {
+        type: 'function',
+        name: 'f',
+        inputs: [
+          { name: 'x', type: 'uint' },
+          { name: 'y', type: 'int' },
+        ],
+      },
+    ]);
+    // hypc 0.4.0 prints 589b0781 for f(uint512,int512).
+    const input = '0x589b0781' + uintSlot(5).slice(2) + uintSlot(7).slice(2);
+    const decoded = decodeContractCall(input, abi);
+    expect(decoded?.signature).toBe('f(uint512,int512)');
+    expect(decoded?.selector).toBe('0x589b0781');
+    expect(decoded?.selector).toBe(selectorOf('f(uint512,int512)'));
+  });
+});
 const Q_ADDR_A =
   'QaaaAAaaaAAaAaaAaAAAAaAAAaAaAaAAaAaaAaaaaAAAAAAAAaAAAAaAaAAaaAAaaaaAaAAAAaaAaAAaaaaaaAaAAaaaaAaAaaaaAaaaAAAAaAAAAaAaAaaAAAaAaaaAA';
 const Q_ADDR_B =
@@ -201,7 +240,7 @@ describe('decodeEventLog', () => {
   // tests independent of any precomputed hash table.
   function eventTopic(name: string, types: string[]): string {
     const sig = `${name}(${types.join(',')})`;
-    return '0x' + keccakHex(sig) + EVENT_TOPIC_PADDING;
+    return topicOf(sig);
   }
 
   it('falls back to ABI decode when topic[0] matches a verified event', () => {
@@ -347,7 +386,7 @@ describe('decodeEventLog', () => {
 describe('decodeTokenTransferInput', () => {
   it('decodes ERC-20 transfer(address,uint256)', () => {
     // Selector + a 64-byte address word + a 64-byte uint256 word.
-    const input = '0xa9059cbb' + addrTopic(ADDR_A).slice(2) + uintSlot(500).slice(2);
+    const input = SEL_TRANSFER + addrTopic(ADDR_A).slice(2) + uintSlot(500).slice(2);
     const decoded = decodeTokenTransferInput(input);
     expect(decoded?.standard).toBe('ERC-20');
     expect(decoded?.methodName).toBe('transfer');
@@ -356,7 +395,7 @@ describe('decodeTokenTransferInput', () => {
   });
 
   it('decodes ERC-20 transferFrom(address,address,uint256)', () => {
-    const input = '0x23b872dd' + addrTopic(ADDR_A).slice(2) + addrTopic(ADDR_B).slice(2) + uintSlot(7).slice(2);
+    const input = SEL_TRANSFER_FROM + addrTopic(ADDR_A).slice(2) + addrTopic(ADDR_B).slice(2) + uintSlot(7).slice(2);
     const decoded = decodeTokenTransferInput(input);
     expect(decoded?.methodName).toBe('transferFrom');
     expect(decoded?.from).toBe(Q_ADDR_A);
@@ -365,7 +404,7 @@ describe('decodeTokenTransferInput', () => {
   });
 
   it('decodes ERC-721 safeTransferFrom(address,address,uint256)', () => {
-    const input = '0x42842e0e' + addrTopic(ADDR_A).slice(2) + addrTopic(ADDR_B).slice(2) + uintSlot(99).slice(2);
+    const input = SEL_SAFE_TRANSFER_FROM + addrTopic(ADDR_A).slice(2) + addrTopic(ADDR_B).slice(2) + uintSlot(99).slice(2);
     const decoded = decodeTokenTransferInput(input);
     expect(decoded?.standard).toBe('ERC-721');
     expect(decoded?.methodName).toBe('safeTransferFrom');
@@ -374,7 +413,7 @@ describe('decodeTokenTransferInput', () => {
 
   it('decodes ERC-721 safeTransferFrom(address,address,uint256,bytes)', () => {
     const input =
-      '0xb88d4fde' +
+      SEL_SAFE_TRANSFER_FROM_DATA +
       addrTopic(ADDR_A).slice(2) +
       addrTopic(ADDR_B).slice(2) +
       uintSlot(99).slice(2) +
@@ -390,7 +429,7 @@ describe('decodeTokenTransferInput', () => {
     // Static head: five 64-byte words. Empty bytes begins at offset 0x140.
     // The decoder
     // only reads the static head, so a truncated tail is fine.
-    const head = '0xf242432a' +
+    const head = SEL_SAFE_TRANSFER_FROM_1155 +
       addrTopic(ADDR_A).slice(2) +
       addrTopic(ADDR_B).slice(2) +
       uintSlot(5).slice(2) +
@@ -403,7 +442,7 @@ describe('decodeTokenTransferInput', () => {
   });
 
   it('decodes setApprovalForAll(address,bool)', () => {
-    const input = '0xa22cb465' + addrTopic(ADDR_A).slice(2) + uintSlot(1).slice(2);
+    const input = SEL_SET_APPROVAL_FOR_ALL + addrTopic(ADDR_A).slice(2) + uintSlot(1).slice(2);
     const decoded = decodeTokenTransferInput(input);
     expect(decoded?.methodName).toBe('setApprovalForAll');
     expect(decoded?.operator).toBe(Q_ADDR_A);
@@ -412,7 +451,7 @@ describe('decodeTokenTransferInput', () => {
 
   it('decodes ERC-1155 safeBatchTransferFrom dynamic arrays', () => {
     const input =
-      '0x2eb2c2d6' +
+      SEL_SAFE_BATCH_TRANSFER_FROM +
       addrTopic(ADDR_A).slice(2) +
       addrTopic(ADDR_B).slice(2) +
       uintSlot(0x140).slice(2) +
@@ -433,14 +472,14 @@ describe('decodeTokenTransferInput', () => {
 
   it('rejects non-hex addresses, noncanonical uint256 words, and bool values above one', () => {
     const malformedAddress =
-      '0xa9059cbb' + 'g'.repeat(ABI_WORD_HEX_LENGTH) + uintSlot(1).slice(2);
+      SEL_TRANSFER + 'g'.repeat(ABI_WORD_HEX_LENGTH) + uintSlot(1).slice(2);
     const highByteAmount =
-      '0xa9059cbb' +
+      SEL_TRANSFER +
       addrTopic(ADDR_A).slice(2) +
       '01' +
       '0'.repeat(ABI_WORD_HEX_LENGTH - 2);
     const invalidBool =
-      '0xa22cb465' + addrTopic(ADDR_A).slice(2) + uintSlot(2).slice(2);
+      SEL_SET_APPROVAL_FOR_ALL + addrTopic(ADDR_A).slice(2) + uintSlot(2).slice(2);
     expect(decodeTokenTransferInput(malformedAddress)).toBeNull();
     expect(decodeTokenTransferInput(highByteAmount)).toBeNull();
     expect(decodeTokenTransferInput(invalidBool)).toBeNull();
@@ -460,8 +499,8 @@ describe('decodeTokenTransferInput', () => {
   });
 
   it('returns null when the calldata length is wrong for the matched selector', () => {
-    // 0xa9059cbb expects exactly two 64-byte words; omit the amount.
-    const truncated = '0xa9059cbb' + addrTopic(ADDR_A).slice(2); // missing amount
+    // transfer(address,uint256) expects exactly two 64-byte words; omit the amount.
+    const truncated = SEL_TRANSFER + addrTopic(ADDR_A).slice(2); // missing amount
     expect(decodeTokenTransferInput(truncated)).toBeNull();
   });
 });
@@ -503,7 +542,8 @@ describe('decodeContractCall', () => {
   });
 
   it('decodes a verified function call by selector + arg type', () => {
-    // setMatka1(address) selector: keccak256("setMatka1(address)") first 4 bytes.
+    // setMatka1(address) selector: first 4 bytes of the Keccak-512 hash of
+    // "setMatka1(address)".
     // Computed at runtime by decodeContractCall, so we don't hard-code it;
     // instead build the input by asking the decoder to fail-then-pass:
     // generate the right selector using a known reference impl is overkill.
@@ -519,7 +559,7 @@ describe('decodeContractCall', () => {
     // We replicate the production selector computation locally to construct
     // the right input.
     const sig = 'setMatka1(address)';
-    const selector = '0x' + keccakHex(sig).slice(0, 8);
+    const selector = selectorOf(sig);
     const input = selector + addrTopic(ADDR_A).slice(2);
     const decoded = decodeContractCall(input, setMatka1Abi);
     expect(decoded).not.toBeNull();
@@ -542,7 +582,7 @@ describe('decodeContractCall', () => {
       },
     ]);
     const sig = 'multi(address,uint256,bool)';
-    const selector = '0x' + keccakHex(sig).slice(0, 8);
+    const selector = selectorOf(sig);
     const input = selector +
       addrTopic(ADDR_A).slice(2) +
       uintSlot(123).slice(2) +
@@ -561,7 +601,7 @@ describe('decodeContractCall', () => {
     const abi = JSON.stringify([
       { type: 'function', name: 'mark', inputs: [{ name: 'tag', type: 'bytes4' }] },
     ]);
-    const selector = '0x' + keccakHex('mark(bytes4)').slice(0, 8);
+    const selector = selectorOf('mark(bytes4)');
     const decoded = decodeContractCall(selector + fixedBytesSlot('deadbeef').slice(2), abi);
     expect(decoded?.args[0]).toEqual({ label: 'tag', type: 'raw', value: '0xdeadbeef' });
   });
@@ -580,7 +620,7 @@ describe('decodeContractCall', () => {
         ],
       },
     ]);
-    const selector = '0x' + keccakHex('three(address,uint256,bool)').slice(0, 8);
+    const selector = selectorOf('three(address,uint256,bool)');
     const truncated = selector + addrTopic(ADDR_A).slice(2) + uintSlot(1).slice(2); // missing 3rd slot
     expect(decodeContractCall(truncated, abi)).toBeNull();
   });
@@ -593,7 +633,7 @@ describe('decodeContractCall', () => {
         inputs: [{ name: 'who', type: 'string' }],
       },
     ]);
-    const selector = '0x' + keccakHex('setName(string)').slice(0, 8);
+    const selector = selectorOf('setName(string)');
     // Head: pointer to string at offset 0x40 (64 bytes into args block).
     // Then length (5 = "hello".length), then "hello" padded to 64 bytes.
     const helloHex = bytesToHex(utf8ToBytes('hello')); // 68656c6c6f

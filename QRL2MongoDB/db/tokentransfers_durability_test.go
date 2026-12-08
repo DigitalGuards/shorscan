@@ -21,13 +21,13 @@ func durabilityABIWord(value string) string {
 }
 
 func durabilityBlock() models.ZondDatabaseBlock {
-	blockHash := "0x" + strings.Repeat("a", 64)
-	txHash := "0x" + strings.Repeat("b", 64)
+	blockHash := "0x" + strings.Repeat("a", 128)
+	txHash := "0x" + strings.Repeat("b", 128)
 	block := models.ZondDatabaseBlock{}
 	block.Result.Number = "0x2a"
 	block.Result.Hash = blockHash
 	block.Result.Timestamp = "0x100"
-	block.Result.TransactionsRoot = "0x" + strings.Repeat("c", 64)
+	block.Result.TransactionsRoot = "0x" + strings.Repeat("c", 128)
 	block.Result.Transactions = []models.Transaction{{
 		Hash:             txHash,
 		BlockNumber:      "0x2a",
@@ -65,7 +65,7 @@ func TestCanonicalTokenBlockIdentityBindsTransactionSet(t *testing.T) {
 
 	wrongHash := block
 	wrongHash.Result.Transactions = append([]models.Transaction(nil), block.Result.Transactions...)
-	wrongHash.Result.Transactions[0].BlockHash = "0x" + strings.Repeat("e", 64)
+	wrongHash.Result.Transactions[0].BlockHash = "0x" + strings.Repeat("e", 128)
 	if _, err := canonicalTokenBlockIdentity(wrongHash); err == nil ||
 		!strings.Contains(err.Error(), "does not match block") {
 		t.Fatalf("wrong transaction block hash error = %v", err)
@@ -101,8 +101,8 @@ func TestNormalizeTokenBlockLogsRejectsEveryIdentityMismatch(t *testing.T) {
 	}{
 		{name: "removed", mutate: func(log *models.Log) { log.Removed = true }, want: "marked removed"},
 		{name: "block number", mutate: func(log *models.Log) { log.BlockNumber = "0x2b" }, want: "block number"},
-		{name: "block hash", mutate: func(log *models.Log) { log.BlockHash = "0x" + strings.Repeat("e", 64) }, want: "block hash"},
-		{name: "transaction member", mutate: func(log *models.Log) { log.TransactionHash = "0x" + strings.Repeat("e", 64) }, want: "absent from block"},
+		{name: "block hash", mutate: func(log *models.Log) { log.BlockHash = "0x" + strings.Repeat("e", 128) }, want: "block hash"},
+		{name: "transaction member", mutate: func(log *models.Log) { log.TransactionHash = "0x" + strings.Repeat("e", 128) }, want: "absent from block"},
 		{name: "transaction index", mutate: func(log *models.Log) { log.TransactionIndex = "0x1" }, want: "transaction index"},
 		{name: "log index", mutate: func(log *models.Log) { log.LogIndex = "one" }, want: "log index"},
 		{name: "emitter", mutate: func(log *models.Log) { log.Address = "Qbad" }, want: "invalid emitter"},

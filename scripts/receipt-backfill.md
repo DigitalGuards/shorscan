@@ -24,7 +24,7 @@ All identity arguments are required in every mode and must remain identical acro
 | `--db`                                 | Explicit database name                                                                                       |
 | `--schema`                             | `legacy`: markerless blocks and 20-byte addresses; `durable`: existing complete blocks and 64-byte addresses |
 | `--chain-id`                           | Decimal chain ID                                                                                             |
-| `--genesis-hash`                       | Expected `0x`-prefixed 32-byte genesis hash                                                                  |
+| `--genesis-hash`                       | Expected `0x`-prefixed genesis hash: 32 bytes before the QRL 2.0 relaunch, 64 bytes since                    |
 | `--start`, `--end`                     | Inclusive decimal block heights                                                                              |
 | `--end-hash`                           | Expected canonical hash at `--end`                                                                           |
 | `--journal-dir`                        | Absolute directory path; required except for `dry-run`                                                       |

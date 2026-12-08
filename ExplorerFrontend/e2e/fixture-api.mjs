@@ -1,8 +1,12 @@
 import { createServer } from 'node:http';
+import { encodeFunctionSignature } from '@theqrl/web3-qrl-abi';
 
 // Synthetic data for local interface tests. No node, wallet, or network connection.
 const hex = (value) => `0x${BigInt(value).toString(16)}`;
-const hash = (value) => `0x${value.toString(16).padStart(64, '0')}`;
+// Block and transaction hashes are 64 bytes since the QRL 2.0 relaunch.
+const hash = (value) => `0x${value.toString(16).padStart(128, '0')}`;
+// Keccak-512 selector of transfer(address,uint256), from the library.
+const transferSelector = encodeFunctionSignature('transfer(address,uint256)');
 const sender = `Q${'a'.repeat(128)}`;
 const recipient = `Q${'b'.repeat(128)}`;
 const qnsPrimaryAddress = `Q${'4'.repeat(128)}`;
@@ -113,7 +117,7 @@ const pendingFixture = (id) => ({
     id === 22
       ? '0x6000'
       : id === 23 || id === 28
-        ? '0xa9059cbb' + 'c'.repeat(128) + 'a'.padStart(128, '0')
+        ? transferSelector + 'c'.repeat(128) + 'a'.padStart(128, '0')
         : id === 25
           ? '0x12345678'
           : id === 29
@@ -128,7 +132,7 @@ const pendingFixture = (id) => ({
   lastSeen: Math.floor(Date.now() / 1000),
   accessList: [],
   blockHash: null,
-  chainId: '0x301825',
+  chainId: '0x301826',
   publicKey: '',
   transactionIndex: null,
   type: '0x2',

@@ -16,7 +16,9 @@ export const VERIFICATION_ARTIFACT_DIGEST_PREFIX_V3 =
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const Q128_ADDRESS_PATTERN = /^Q[0-9a-f]{128}$/;
-const HASH_PATTERN = /^0x[0-9a-f]{64}$/;
+// Stored records of the earlier network carry 32-byte hashes; records made
+// since the relaunch carry 64-byte hashes. A reader accepts both widths.
+const HASH_PATTERN = /^0x(?:[0-9a-f]{64}|[0-9a-f]{128})$/;
 const HEX_QUANTITY_PATTERN = /^0x(?:0|[1-9a-f][0-9a-f]*)$/;
 
 export type StoredVerificationStatus = 'digest-backed' | 'legacy-unrecorded' | 'invalid-recorded';

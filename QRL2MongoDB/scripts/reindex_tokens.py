@@ -13,6 +13,7 @@ if __package__:
         MaintenanceInterrupted,
         MaintenanceLease,
         MaintenanceLeaseError,
+        database_name,
         maintenance_shutdown_signals,
         require_mongo_uri,
     )
@@ -21,6 +22,7 @@ else:
         MaintenanceInterrupted,
         MaintenanceLease,
         MaintenanceLeaseError,
+        database_name,
         maintenance_shutdown_signals,
         require_mongo_uri,
     )
@@ -51,9 +53,11 @@ ABI_WORD_HEX_LENGTH = 128
 UINT256_HEX_LENGTH = 64
 ADDRESS_HEX_LENGTH = 128
 ZERO_ADDRESS = "Q" + ("0" * ADDRESS_HEX_LENGTH)
+# Keccak-512 of Transfer(address,address,uint256), the whole 64-byte topic
+# (Hyperion 0.4.0); the same value as the syncer's rpc/events.go.
 TRANSFER_EVENT_SIGNATURE = (
-    "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
-    + ("0" * 64)
+    "0x766f17d7f3585df8241b0d988a1e5492239287630b228ad28614ce01de12edef"
+    "63548eb62ed02d641c68a3a9b53298b3c98bd6e8882544d1c8c90f73955e11f3"
 )
 BATCH_SIZE = 50
 
@@ -86,7 +90,7 @@ def get_token_balance(contract_address, holder_address):
     normalized_holder = normalize_address(holder_address)
     if not is_valid_address(normalized_holder):
         raise ValueError(f"Invalid QIP-55 holder address: {holder_address}")
-    method_sig = "0x70a08231" + normalized_holder[1:].lower()
+    method_sig = "0xc8dde194" + normalized_holder[1:].lower()  # balanceOf(address), Keccak-512
     result = make_rpc_call("qrl_call", [{
         "to": contract_address,
         "data": method_sig
@@ -349,7 +353,7 @@ def update_missing_creation_blocks(contracts_collection, lease):
 
 def reindex_tokens(client, lease):
     logger.info("Starting token reindexing...")
-    db = client['qrldata-z']  # Changed from qrldata to qrldata-z to match Go code
+    db = client[database_name()]  # the syncer's database (MONGO_DB_NAME, default qrldata-z)
     
     # Get collections
     contracts_collection = db.contractCode  # Changed from contracts to contractCode

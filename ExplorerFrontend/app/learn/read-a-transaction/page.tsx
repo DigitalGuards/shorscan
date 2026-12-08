@@ -42,7 +42,7 @@ export default function Page(): JSX.Element {
               Paste the transaction hash into the search bar at the top of any
               {' '}{SITE_NAME} page. The search accepts addresses, transaction hashes,
               and block numbers. A transaction hash starts with{' '}
-              <code>0x</code> followed by 64 hexadecimal characters.
+              <code>0x</code> followed by 128 hexadecimal characters.
             </p>
           </Step>
           <Step title="Browse from an address page">

@@ -22,8 +22,9 @@ describe('ABI wire guards', () => {
     expect(fn).toEqual(transfer);
     const address = `Q${'12'.repeat(64)}`;
     const amount = '123456789012345678901234567890';
+    // c230b8c8: the Keccak-512 selector hypc 0.4.0 prints for transfer(address,uint256).
     expect(abi.encodeFunctionCall(fn, [address, amount])).toBe(
-      '0xa9059cbb' + address.slice(1) + BigInt(amount).toString(16).padStart(128, '0')
+      '0xc230b8c8' + address.slice(1) + BigInt(amount).toString(16).padStart(128, '0')
     );
   });
 

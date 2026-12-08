@@ -140,7 +140,10 @@ func TestFlattenCallsNestedPaths(t *testing.T) {
 }
 
 func TestDecodeAddressAndAmountInput(t *testing.T) {
-	canonical := "0xa9059cbb" + encodeAddressForABI(aliceAddr) + word("2a")
+	// transfer(address,uint256): the first 4 bytes of its Keccak-512 hash.
+	// The decoder reads the arguments after any selector.
+	const transferSelector = "0xc230b8c8"
+	canonical := transferSelector + encodeAddressForABI(aliceAddr) + word("2a")
 	address, amount, err := decodeAddressAndAmountInput(canonical)
 	if err != nil {
 		t.Fatalf("canonical input rejected: %v", err)
@@ -153,15 +156,15 @@ func TestDecodeAddressAndAmountInput(t *testing.T) {
 		name  string
 		input string
 	}{
-		{name: "short input", input: "0xa9059cbb" + encodeAddressForABI(aliceAddr)},
-		{name: "non-hex input", input: "0xa9059cbb" + strings.Repeat("z", 2*abiWordHexLength)},
+		{name: "short input", input: transferSelector + encodeAddressForABI(aliceAddr)},
+		{name: "non-hex input", input: transferSelector + strings.Repeat("z", 2*abiWordHexLength)},
 		{
 			name:  "nonzero uint256 high half",
-			input: "0xa9059cbb" + encodeAddressForABI(aliceAddr) + "1" + strings.Repeat("0", abiWordHexLength-1),
+			input: transferSelector + encodeAddressForABI(aliceAddr) + "1" + strings.Repeat("0", abiWordHexLength-1),
 		},
 		{
 			name:  "amount exceeds uint64",
-			input: "0xa9059cbb" + encodeAddressForABI(aliceAddr) + word("10000000000000000"),
+			input: transferSelector + encodeAddressForABI(aliceAddr) + word("10000000000000000"),
 		},
 	}
 	for _, tt := range tests {
@@ -174,7 +177,7 @@ func TestDecodeAddressAndAmountInput(t *testing.T) {
 }
 
 func TestExactBlockLogsFilterUsesHashSelector(t *testing.T) {
-	blockHash := "0x" + strings.Repeat("a", 64)
+	blockHash := "0x" + strings.Repeat("a", 128)
 	filter, err := exactBlockLogsFilter(
 		"0x2a",
 		strings.ToUpper(blockHash[:2])+blockHash[2:],

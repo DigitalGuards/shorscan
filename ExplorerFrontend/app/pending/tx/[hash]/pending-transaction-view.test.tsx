@@ -1,12 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { encodeFunctionSignature } from '@theqrl/web3-qrl-abi';
 import type { ContractMeta, PendingTransaction } from '../../../types';
 import PendingTransactionView from './pending-transaction-view';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
 
+// The Keccak-512 selector of transfer(address,uint256), from the library.
+const TRANSFER = encodeFunctionSignature('transfer(address,uint256)');
+
 const transaction: PendingTransaction = {
-  hash: `0x${'1'.repeat(64)}`,
+  hash: `0x${'1'.repeat(128)}`,
   from: `Q${'a'.repeat(128)}`,
   to: `Q${'b'.repeat(128)}`,
   input: '0x',
@@ -19,7 +23,7 @@ const transaction: PendingTransaction = {
   lastSeen: 1789043400,
   accessList: [],
   blockHash: null,
-  chainId: '0x301825',
+  chainId: '0x301826',
   publicKey: '',
   transactionIndex: null,
   type: '0x2',
@@ -107,7 +111,7 @@ it('retains generic classification for unknown calldata', () => {
 });
 
 it('preserves known contract classification without requiring a receipt', () => {
-  expect(render({ input: '0xa9059cbb' }, {})).toContain('>Contract call</span>');
+  expect(render({ input: TRANSFER }, {})).toContain('>Contract call</span>');
 });
 
 it('labels a pending value transfer to a known contract as the confirmed view will', () => {
@@ -116,7 +120,7 @@ it('labels a pending value transfer to a known contract as the confirmed view wi
 
 it('preserves decoded token intent separately from the actual recipient contract', () => {
   const tokenRecipient = 'c'.repeat(128);
-  const html = render({ input: '0xa9059cbb' + tokenRecipient + 'a'.padStart(128, '0') }, {});
+  const html = render({ input: TRANSFER + tokenRecipient + 'a'.padStart(128, '0') }, {});
   expect(html).toContain('>Contract call</span>');
   expect(html).toContain('Token Transfer (Pending)');
   expect(html).toContain('QRC-20');
@@ -126,7 +130,7 @@ it('preserves decoded token intent separately from the actual recipient contract
 });
 
 it('keeps selector-like calldata neutral without contract evidence', () => {
-  const html = render({ input: '0xa9059cbb' + 'c'.repeat(128) + 'a'.padStart(128, '0') });
+  const html = render({ input: TRANSFER + 'c'.repeat(128) + 'a'.padStart(128, '0') });
   expect(html).toContain('>Transaction</span>');
   expect(html).not.toContain('>Contract call</span>');
   expect(html).toContain('Token Transfer (Pending)');

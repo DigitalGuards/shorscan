@@ -1,6 +1,6 @@
 import type { ChainTiming } from './chainTiming';
 import { isArray, isRecord } from './guards';
-import { keccak_256 } from '@noble/hashes/sha3.js';
+import { keccak_512 } from '@noble/hashes/sha3.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { canonicalizeQrlAddress, QRL_ADDRESS_HEX_LENGTH } from './qrlAddress';
 
@@ -11,30 +11,49 @@ const textDecoder = new TextDecoder();
 const ABI_WORD_BYTES = 64;
 const ABI_WORD_HEX_LENGTH = ABI_WORD_BYTES * 2;
 const UINT256_HEX_LENGTH = 64;
-const EVENT_HASH_HEX_LENGTH = 64;
-const EVENT_TOPIC_PADDING = '0'.repeat(ABI_WORD_HEX_LENGTH - EVENT_HASH_HEX_LENGTH);
 const MAX_DYNAMIC_ITEMS = 1024;
 const MAX_DYNAMIC_BYTES = 1024 * 1024;
 
-// keccak256 of a utf8 signature string, as a bare lowercase hex string.
-// @noble/hashes replaces ethereumjs-util here: same Keccak-256 (original
-// padding, not NIST SHA-3) at ~6 KB gz instead of dragging the whole
-// bn.js/elliptic/secp256k1 tree (~135 KB gz) into every page bundle.
+// Keccak-512 (the original Keccak padding; NIST SHA3-512 gives other bytes)
+// of a utf8 signature string, as a bare lowercase hex string. QRL 2.0 takes
+// a function selector from the first 4 bytes of this hash and an event topic
+// from all 64 bytes, as Hyperion 0.4.0 and @theqrl/web3 6.0.0 do.
+// @noble/hashes keeps the page bundles small.
 function keccakHex(sig: string): string {
-  return bytesToHex(keccak_256(utf8ToBytes(sig)));
+  return bytesToHex(keccak_512(utf8ToBytes(sig)));
 }
 
-// Canonical transaction-hash shape: "0x" + exactly 64 hex chars. Shared so
-// the tx page, pending-tx page, and search resolver all validate identically.
-export const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
+/** 4-byte function selector of a canonical signature, e.g. "transfer(address,uint256)". */
+export function functionSelectorOf(signature: string): string {
+  return '0x' + keccakHex(signature).slice(0, 8);
+}
+
+/** 64-byte event topic of a canonical signature, e.g. "Transfer(address,address,uint256)". */
+export function eventTopicOf(signature: string): string {
+  return '0x' + keccakHex(signature);
+}
+
+// Canonical transaction and block hash shape since the QRL 2.0 relaunch:
+// "0x" + exactly 128 hex chars (64 bytes). Shared so the tx page, pending-tx
+// page, and search resolver all validate identically.
+export const TX_HASH_RE = /^0x[0-9a-fA-F]{128}$/;
+
+// A QNS name hash (EIP-137 namehash node) keeps 32 bytes: "0x" + 64 hex.
+// No block or transaction hash has this width any more.
+export const QNS_NODE_RE = /^0x[0-9a-fA-F]{64}$/;
 
 // Display unit for whole-coin amounts. Ecosystem convention: amounts show
 // as "Quanta"; "QRL" is the project name and exchange-ticker only.
 export const NATIVE_UNIT = 'Quanta';
 
-/** True when `value` is a well-formed "0x"-prefixed 32-byte transaction hash. */
+/** True when `value` is a well-formed "0x"-prefixed 64-byte transaction or block hash. */
 export function isTxHash(value: string | undefined | null): boolean {
   return !!value && TX_HASH_RE.test(value);
+}
+
+/** True when `value` is a well-formed "0x"-prefixed 32-byte QNS name hash. */
+export function isQnsNodeHash(value: string | undefined | null): boolean {
+  return !!value && QNS_NODE_RE.test(value);
 }
 
 export function timeAgo(unixSeconds: number): string {
@@ -382,11 +401,11 @@ export function formatAddress(address: string | undefined | null): string {
  * that apply to the matched selector are populated. ERC-1155 batch is
  * the only path that fills `ids` + `values`.
  *
- * Caveat: 0x23b872dd is shared by ERC-20 transferFrom and ERC-721
- * transferFrom. Without the target contract we can't tell them apart,
- * so we tag it as ERC-20 (its original meaning) and leave the
- * ambiguity visible via the raw amount field. The user lands on the
- * confirmed tx page once mined, where the syncer's tokenStandard tag
+ * Caveat: the transferFrom(address,address,uint256) selector is shared by
+ * ERC-20 transferFrom and ERC-721 transferFrom. Without the target contract
+ * we can't tell them apart, so we tag it as ERC-20 (its original meaning)
+ * and leave the ambiguity visible via the raw amount field. The user lands
+ * on the confirmed tx page once mined, where the syncer's tokenStandard tag
  * resolves it correctly.
  */
 export type DecodedTokenStandard = 'ERC-20' | 'ERC-721' | 'ERC-1155';
@@ -479,14 +498,30 @@ function abiUintArray(data: string, arrOffset: number): string[] | null {
   return out;
 }
 
+// Keccak-512 selectors of the token calls decodeTokenTransferInput knows.
+const SEL_TRANSFER = functionSelectorOf('transfer(address,uint256)');
+const SEL_TRANSFER_FROM = functionSelectorOf('transferFrom(address,address,uint256)');
+const SEL_SAFE_TRANSFER_FROM = functionSelectorOf('safeTransferFrom(address,address,uint256)');
+const SEL_SAFE_TRANSFER_FROM_DATA = functionSelectorOf(
+  'safeTransferFrom(address,address,uint256,bytes)'
+);
+const SEL_SAFE_TRANSFER_FROM_1155 = functionSelectorOf(
+  'safeTransferFrom(address,address,uint256,uint256,bytes)'
+);
+const SEL_SAFE_BATCH_TRANSFER_FROM = functionSelectorOf(
+  'safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)'
+);
+const SEL_SET_APPROVAL_FOR_ALL = functionSelectorOf('setApprovalForAll(address,bool)');
+
 /**
  * Decode a transaction's input data into a structured token-call descriptor.
- * Returns null for any non-token-call input. Selectors covered:
+ * Returns null for any non-token-call input. Calls covered (selectors are
+ * computed from the signatures below):
  *
- *   ERC-20:   transfer (0xa9059cbb), transferFrom (0x23b872dd)
- *   ERC-721:  safeTransferFrom (0x42842e0e, 0xb88d4fde)
- *   ERC-1155: safeTransferFrom (0xf242432a), safeBatchTransferFrom (0x2eb2c2d6)
- *   Both NFT: setApprovalForAll (0xa22cb465)
+ *   ERC-20:   transfer, transferFrom
+ *   ERC-721:  safeTransferFrom (with and without data)
+ *   ERC-1155: safeTransferFrom, safeBatchTransferFrom
+ *   Both NFT: setApprovalForAll
  */
 export function decodeTokenTransferInput(
   inputData: string | undefined | null
@@ -508,7 +543,7 @@ export function decodeTokenTransferInput(
   try {
     switch (selector) {
       // ─── ERC-20 ────────────────────────────────────────────────────────
-      case '0xa9059cbb': {
+      case SEL_TRANSFER: {
         // transfer(address,uint256), selector plus two 64-byte words.
         if (data.length !== args + ABI_WORD_HEX_LENGTH * 2) return null;
         const to = abiAddress(data, args);
@@ -521,7 +556,7 @@ export function decodeTokenTransferInput(
           amount,
         };
       }
-      case '0x23b872dd': {
+      case SEL_TRANSFER_FROM: {
         // transferFrom(address,address,uint256), selector plus three words.
         // Shared selector with ERC-721 transferFrom, see DecodedTokenTransfer
         // docstring: we tag it as ERC-20 because we lack the contract's
@@ -541,8 +576,8 @@ export function decodeTokenTransferInput(
       }
 
       // ─── ERC-721 ───────────────────────────────────────────────────────
-      case '0x42842e0e': {
-        // safeTransferFrom(address,address,uint256), same shape as 0x23b872dd
+      case SEL_SAFE_TRANSFER_FROM: {
+        // safeTransferFrom(address,address,uint256), same shape as transferFrom
         // but ERC-721-only by selector, so the tokenID slot is unambiguous.
         if (data.length !== args + ABI_WORD_HEX_LENGTH * 3) return null;
         const from = abiAddress(data, args);
@@ -557,7 +592,7 @@ export function decodeTokenTransferInput(
           tokenID,
         };
       }
-      case '0xb88d4fde': {
+      case SEL_SAFE_TRANSFER_FROM_DATA: {
         // safeTransferFrom(address,address,uint256,bytes). Static head is
         // four 64-byte words; the trailing bytes payload is dynamic and
         // we don't surface it.
@@ -587,7 +622,7 @@ export function decodeTokenTransferInput(
       }
 
       // ─── ERC-1155 ──────────────────────────────────────────────────────
-      case '0xf242432a': {
+      case SEL_SAFE_TRANSFER_FROM_1155: {
         // safeTransferFrom(address,address,uint256,uint256,bytes). Static
         // head is five 64-byte words; data payload trails.
         if (data.length < args + ABI_WORD_HEX_LENGTH * 5) return null;
@@ -617,7 +652,7 @@ export function decodeTokenTransferInput(
           value,
         };
       }
-      case '0x2eb2c2d6': {
+      case SEL_SAFE_BATCH_TRANSFER_FROM: {
         // safeBatchTransferFrom(address,address,uint256[],uint256[],bytes).
         // Static head: from, to, ids_offset, values_offset, data_offset.
         // Both arrays are dynamic and their offsets are relative to the
@@ -659,7 +694,7 @@ export function decodeTokenTransferInput(
       }
 
       // ─── Both NFT standards ────────────────────────────────────────────
-      case '0xa22cb465': {
+      case SEL_SET_APPROVAL_FOR_ALL: {
         // setApprovalForAll(address,bool). Same selector for ERC-721 and
         // ERC-1155; we can't disambiguate from mempool input alone, so
         // we mark it ERC-721 (the older standard). Cosmetic only.
@@ -715,18 +750,17 @@ export interface DecodedEvent {
   args: DecodedEventArg[];
 }
 
-// QRVM event signatures carry the 32-byte Keccak hash in the high half of a
-// 64-byte topic, followed by 32 zero bytes.
-const TOPIC_TRANSFER =
-  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' + EVENT_TOPIC_PADDING;
-const TOPIC_TRANSFER_SINGLE =
-  '0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62' + EVENT_TOPIC_PADDING;
-const TOPIC_TRANSFER_BATCH =
-  '0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb' + EVENT_TOPIC_PADDING;
-const TOPIC_APPROVAL =
-  '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925' + EVENT_TOPIC_PADDING;
-const TOPIC_APPROVAL_FOR_ALL =
-  '0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31' + EVENT_TOPIC_PADDING;
+// QRVM event signatures fill the whole 64-byte topic with the Keccak-512
+// hash of the signature.
+const TOPIC_TRANSFER = eventTopicOf('Transfer(address,address,uint256)');
+const TOPIC_TRANSFER_SINGLE = eventTopicOf(
+  'TransferSingle(address,address,address,uint256,uint256)'
+);
+const TOPIC_TRANSFER_BATCH = eventTopicOf(
+  'TransferBatch(address,address,address,uint256[],uint256[])'
+);
+const TOPIC_APPROVAL = eventTopicOf('Approval(address,address,uint256)');
+const TOPIC_APPROVAL_FOR_ALL = eventTopicOf('ApprovalForAll(address,address,bool)');
 
 function topicToAddress(topic: string): string | null {
   const word = abiWordBody(topic);
@@ -774,7 +808,7 @@ function dataUintArray(dataBody: string, arrCharOffset: number): string[] | null
  *      (Transfer / Approval / ApprovalForAll / TransferSingle /
  *      TransferBatch). These render with our specialised UI.
  *   2. Fall back to the emitting contract's ABI when one was attached
- *      server-side (verified contracts only): compute the keccak256 of
+ *      server-side (verified contracts only): compute the Keccak-512 of
  *      each event signature, match topic[0], decode indexed args off
  *      topics[1..] and non-indexed args off the data field. Anything
  *      with an ABI type we can't decode renders as 'raw' so users can
@@ -1004,30 +1038,32 @@ function isAbiEntryInput(value: unknown): value is AbiEventInput {
   );
 }
 
-// Canonicalise an ABI type for keccak256 signature construction. Solidity
-// ABIs emit `uint`/`int` aliases that must be expanded to `uint256`/`int256`
-// before hashing, otherwise the computed selector won't match the on-chain
-// topic[0]. Same for `bytes`/`bytes32` etc; bytes alone is a dynamic type,
-// bytesN is fixed; both are valid as-is. Arrays and tuples pass through.
+// Canonicalise an ABI type for Keccak-512 signature construction. A
+// hand-written ABI may carry the bare `uint`/`int` aliases, which must be
+// expanded before hashing, otherwise the computed selector won't match the
+// on-chain topic[0]. On the QRVM they stand for the 64-byte word types:
+// hypc 0.4.0 and @theqrl/web3 6.0.0 both hash a bare uint as uint512.
+// `bytes`/`bytes32` etc. are valid as-is; bytes alone is a dynamic type,
+// bytesN is fixed. Arrays and tuples pass through.
 function canonicaliseAbiType(t: string | undefined): string {
   if (!t) return '';
-  if (t === 'uint') return 'uint256';
-  if (t === 'int') return 'int256';
-  // Expand alias inside arrays too: e.g. uint[] → uint256[]
-  if (t === 'uint[]') return 'uint256[]';
-  if (t === 'int[]') return 'int256[]';
+  if (t === 'uint') return 'uint512';
+  if (t === 'int') return 'int512';
+  // Expand alias inside arrays too: e.g. uint[] → uint512[]
+  if (t === 'uint[]') return 'uint512[]';
+  if (t === 'int[]') return 'int512[]';
   return t;
 }
 
 // Compute the canonical event signature ("Transfer(address,address,uint256)")
-// and its keccak256 topic hash for an ABI entry.
+// and its Keccak-512 topic hash for an ABI entry.
 function eventSignatureAndHash(entry: AbiEventEntry): { signature: string; hash: string } | null {
   if (!entry.name || !isArray(entry.inputs)) return null;
   const types = entry.inputs.map((i) => canonicaliseAbiType(i.type)).filter(Boolean);
   if (types.length !== entry.inputs.length) return null;
   const sig = `${entry.name}(${types.join(',')})`;
   try {
-    const hash = '0x' + keccakHex(sig) + EVENT_TOPIC_PADDING;
+    const hash = eventTopicOf(sig);
     return { signature: sig, hash };
   } catch {
     return null;
@@ -1068,7 +1104,7 @@ function decodeAbiSlot(label: string, type: string, slot: string): DecodedEventA
     return { label, type: 'raw', value: '0x' + word.slice(0, valueEnd) };
   }
   // Indexed dynamic types (string, bytes, dynamic arrays, tuples) are stored
-  // as keccak256(value) in the topic; we can surface the hash but not the
+  // as the Keccak-512 hash of the value in the topic; we can surface the hash but not the
   // value. Mark as raw so the user knows it's not the actual decoded value.
   return { label, type: 'raw', value: '0x' + word };
 }
@@ -1189,15 +1225,14 @@ export interface DecodedFunctionCall {
 
 // Compute the 4-byte function selector for an ABI entry. Same canonical
 // hashing rules as eventSignatureAndHash, but truncated to the first
-// 4 bytes (8 hex chars) per the Solidity / EVM convention.
+// 4 bytes (8 hex chars) of the Keccak-512 hash.
 function functionSelector(entry: AbiFunctionEntry): { signature: string; selector: string } | null {
   if (!entry.name || !isArray(entry.inputs)) return null;
   const types = entry.inputs.map((i) => canonicaliseAbiType(i.type)).filter(Boolean);
   if (types.length !== entry.inputs.length) return null;
   const sig = `${entry.name}(${types.join(',')})`;
   try {
-    const full = keccakHex(sig);
-    return { signature: sig, selector: '0x' + full.slice(0, 8) };
+    return { signature: sig, selector: functionSelectorOf(sig) };
   } catch {
     return null;
   }
@@ -1253,7 +1288,7 @@ function decodeDynamicAt(
  * Returns null when:
  *   - input is empty or malformed
  *   - abi can't be parsed as a JSON array
- *   - no `function` entry's keccak selector matches the first 4 bytes
+ *   - no `function` entry's Keccak-512 selector matches the first 4 bytes
  *   - a static arg slot is missing (truncated calldata)
  *
  * Static args (address / bool / uintN / intN / fixed bytes) decode in-place.

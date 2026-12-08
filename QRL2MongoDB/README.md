@@ -95,6 +95,7 @@ This is the Golang implementation of the QRL blockchain synchronizer to MongoDB.
 
 ```env
 MONGOURI=mongodb://localhost:27017
+MONGO_DB_NAME=qrldata-z                # Optional: database name, one per network
 NODE_URL=http://localhost:8545
 MEMPOOL_NODE_URL=http://localhost:8545  # Optional: separate endpoint for mempool detection
 ENABLE_DEBUG_TRACE=false               # Set true to index internal native transfers
@@ -489,7 +490,7 @@ The synchronizer tracks ERC20 token activity across the network:
 
 - **Transfer Tracking** (`db/tokentransfers.go`):
   - Parses Transfer event logs from transaction receipts
-  - Event signature: `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef`
+  - Event signature (topic 0): the 64-byte Keccak-512 hash of `Transfer(address,address,uint256)`, `0x766f17d7...955e11f3` (full value in `rpc/events.go`)
   - Stores from/to addresses, amounts, and enriches with token metadata
   - Links transfers to their transaction hash and block
 

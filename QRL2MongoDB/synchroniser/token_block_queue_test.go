@@ -14,14 +14,14 @@ import (
 )
 
 func tokenQueueBlock() models.ZondDatabaseBlock {
-	blockHash := "0x" + strings.Repeat("a", 64)
+	blockHash := "0x" + strings.Repeat("a", 128)
 	block := models.ZondDatabaseBlock{}
 	block.Result.Number = "0x2a"
 	block.Result.Hash = blockHash
 	block.Result.Timestamp = "0x100"
-	block.Result.TransactionsRoot = "0x" + strings.Repeat("c", 64)
+	block.Result.TransactionsRoot = "0x" + strings.Repeat("c", 128)
 	block.Result.Transactions = []models.Transaction{{
-		Hash:             "0x" + strings.Repeat("b", 64),
+		Hash:             "0x" + strings.Repeat("b", 128),
 		BlockNumber:      "0x2a",
 		BlockHash:        blockHash,
 		TransactionIndex: "0x0",
@@ -213,7 +213,7 @@ func TestTokenBlockSnapshotChangesWithTransactionMembership(t *testing.T) {
 	}
 	changed := block
 	changed.Result.Transactions = append([]models.Transaction(nil), block.Result.Transactions...)
-	changed.Result.Transactions[0].Hash = "0x" + strings.Repeat("d", 64)
+	changed.Result.Transactions[0].Hash = "0x" + strings.Repeat("d", 128)
 	second, err := tokenBlockSnapshot(changed)
 	if err != nil {
 		t.Fatal(err)

@@ -67,7 +67,7 @@ func requireAddressValue(c *gin.Context, value string) (string, bool) {
 func requireTxHashParam(c *gin.Context, name string) (string, bool) {
 	v := c.Param(name)
 	if !isValidTxHash(v) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid transaction hash; expected 0x + 64 hex chars"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid transaction hash; expected 0x + 128 hex chars"})
 		return "", false
 	}
 	return v, true

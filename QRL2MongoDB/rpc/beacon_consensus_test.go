@@ -48,7 +48,7 @@ func TestBeaconBlockTelemetryAtSlot(t *testing.T) {
 									"pubkey": "` + pubkeyHex + `",
 									"withdrawal_recipient": "` + recipientHex + `",
 									"amount": "40000000000000",
-									"randao_commitment": "0x` + strings.Repeat("cd", 32) + `"
+									"randao_commitment": "0x` + strings.Repeat("cd", 64) + `"
 								}
 							}],
 							"voluntary_exits": [{

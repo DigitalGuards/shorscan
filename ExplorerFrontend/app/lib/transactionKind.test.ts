@@ -2,7 +2,7 @@ import type { TransactionDetails } from '../types';
 import { getTransactionKind } from './transactionKind';
 
 const transaction: TransactionDetails = {
-  hash: `0x${'1'.repeat(64)}`,
+  hash: `0x${'1'.repeat(128)}`,
   from: `Q${'a'.repeat(128)}`,
   to: `Q${'b'.repeat(128)}`,
   value: '0x0',
@@ -27,7 +27,7 @@ describe('getTransactionKind', () => {
 
   it('recognizes a call to a known contract by its calldata', () => {
     expect(
-      getTransactionKind({ ...transaction, input: '0xa9059cbb', targetContract: {} })
+      getTransactionKind({ ...transaction, input: '0x12345678', targetContract: {} })
     ).toBe('Contract call');
   });
 

@@ -31,9 +31,10 @@ import (
 const qrlAddressHexLength = qrladdress.HexLength
 
 var (
-	// txHashRe matches a "0x"-prefixed 32-byte hash (the only tx/block
-	// hash form the explorer surfaces).
-	txHashRe = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
+	// txHashRe matches a "0x"-prefixed 64-byte hash, the only tx/block
+	// hash form the explorer surfaces (Keccak-512 since the QRL 2.0
+	// relaunch, chain 3151910).
+	txHashRe = regexp.MustCompile(`^0x[0-9a-fA-F]{128}$`)
 	// validatorPubkeyRe matches a hex public-key lookup key (optional 0x
 	// prefix). Even-length and an upper bound are enforced in
 	// isValidValidatorID rather than the pattern, because Go's regexp
@@ -43,7 +44,7 @@ var (
 	validatorPubkeyRe = regexp.MustCompile(`^(0x|0X)?[0-9a-fA-F]+$`)
 )
 
-// isValidTxHash reports whether s is a "0x"-prefixed 32-byte hash.
+// isValidTxHash reports whether s is a "0x"-prefixed 64-byte hash.
 func isValidTxHash(s string) bool {
 	return txHashRe.MatchString(s)
 }

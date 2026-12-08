@@ -12,6 +12,7 @@ if __package__:
         MaintenanceInterrupted,
         MaintenanceLease,
         MaintenanceLeaseError,
+        database_name,
         maintenance_shutdown_signals,
         require_mongo_uri,
     )
@@ -20,6 +21,7 @@ else:
         MaintenanceInterrupted,
         MaintenanceLease,
         MaintenanceLeaseError,
+        database_name,
         maintenance_shutdown_signals,
         require_mongo_uri,
     )
@@ -227,10 +229,11 @@ def get_token_info(contract_address):
     """Get ERC20 token information from a contract."""
     contract_address = normalize_address(contract_address)
 
-    # Method signatures for ERC20 interface
-    NAME_SIG = "0x06fdde03"      # name()
-    SYMBOL_SIG = "0x95d89b41"    # symbol()
-    DECIMALS_SIG = "0x313ce567"  # decimals()
+    # ERC20 selectors: first 4 bytes of Keccak-512 (Hyperion 0.4.0), the
+    # same values as the syncer's rpc/detection.go.
+    NAME_SIG = "0x6061f3fa"      # name()
+    SYMBOL_SIG = "0x2e936c3e"    # symbol()
+    DECIMALS_SIG = "0x8f4754a3"  # decimals()
     
     name = symbol = ""
     decimals = 0
@@ -339,7 +342,7 @@ def process_contract_creation(transfer_doc, contracts_collection, lease):
 
 
 def reindex_contracts(client, lease):
-    db = client['qrldata-z']
+    db = client[database_name()]
     
     # Get collections
     contracts_collection = db.contractCode

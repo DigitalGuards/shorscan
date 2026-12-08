@@ -293,8 +293,10 @@ func GetAddressTokenApprovals(
 	}, nil
 }
 
-// topic0FilterValues expands a 32-byte (64-hex) Ethereum-style event signature
-// topic to match both the literal input and QRVM64's right-padded 64-byte topic.
+// topic0FilterValues expands a 32-byte (64-hex) event signature topic to match
+// both the literal input and the right-padded 64-byte topic that QRVM64 logs
+// carried before the QRL 2.0 relaunch. Since the relaunch, topic 0 is the whole
+// 64-byte Keccak-512 hash of the signature and matches as given.
 func topic0FilterValues(topic0 string) []string {
 	lower := strings.ToLower(strings.TrimSpace(topic0))
 	if lower == "" {

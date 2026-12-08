@@ -20,8 +20,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { keccak_256 } from '@noble/hashes/sha3.js';
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { encodeEventSignature, encodeFunctionSignature } from '@theqrl/web3-qrl-abi';
 import {
   decodeEventLog,
   decodeTokenTransferInput,
@@ -29,12 +28,14 @@ import {
 } from './helpers';
 import { resolveSearchPath } from './searchResolver';
 
-// Mirrors the production selector computation (keccak256 of the utf8
-// canonical signature) so fuzz cases construct valid calldata.
-const keccakHex = (sig: string): string => bytesToHex(keccak_256(utf8ToBytes(sig)));
+// The library is the oracle for selectors and topics: @theqrl/web3-qrl-abi
+// 4.0.1 hashes a canonical signature with Keccak-512, as Hyperion 0.4.0 does,
+// and shares no code with helpers.ts.
+const selectorOf = (sig: string): string => encodeFunctionSignature(sig);
+const topicOf = (sig: string): string => encodeEventSignature(sig);
 const ABI_WORD_HEX_LENGTH = 128;
 const UINT256_HEX_LENGTH = 64;
-const EVENT_TOPIC_PADDING = '0'.repeat(64);
+const SEL_TRANSFER = selectorOf('transfer(address,uint256)');
 
 function uintWord(value: bigint | number): string {
   return (
@@ -82,7 +83,7 @@ const ADDR128 = 'a'.repeat(128);
 
 describe('decodeTokenTransferInput adversarial inputs', () => {
   it('returns null for null bytes / unicode garbage of any length', () => {
-    const cases = ['\x00', '\x00\x00', '﻿0xa9059cbb', '0x‮', '0x\n\n\n'];
+    const cases = ['\x00', '\x00\x00', '﻿' + SEL_TRANSFER, '0x‮', '0x\n\n\n'];
     for (const c of cases) {
       expect(() => decodeTokenTransferInput(c)).not.toThrow();
       expect(decodeTokenTransferInput(c)).toBeNull();
@@ -91,7 +92,7 @@ describe('decodeTokenTransferInput adversarial inputs', () => {
 
   it('rejects a non-hex address word without throwing', () => {
     const bad =
-      '0xa9059cbb' + 'g'.repeat(ABI_WORD_HEX_LENGTH) + uintWord(0);
+      SEL_TRANSFER + 'g'.repeat(ABI_WORD_HEX_LENGTH) + uintWord(0);
     expect(() => decodeTokenTransferInput(bad)).not.toThrow();
     expect(decodeTokenTransferInput(bad)).toBeNull();
   });
@@ -101,7 +102,7 @@ describe('decodeTokenTransferInput adversarial inputs', () => {
     // bails to null. Use 'g' in the amount slot, which contains the
     // BigInt call.
     const bad =
-      '0xa9059cbb' +
+      SEL_TRANSFER +
       '0'.repeat(ABI_WORD_HEX_LENGTH) +
       'g'.repeat(ABI_WORD_HEX_LENGTH);
     expect(() => decodeTokenTransferInput(bad)).not.toThrow();
@@ -185,9 +186,9 @@ describe('decodeEventLog adversarial inputs', () => {
 
   it('caps array-length bombs in TransferBatch data', () => {
     // TransferBatch with a length prefix of 2^256-1 in both arrays.
-    const TOPIC_TRANSFER_BATCH =
-      '0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb' +
-      EVENT_TOPIC_PADDING;
+    const TOPIC_TRANSFER_BATCH = topicOf(
+      'TransferBatch(address,address,address,uint256[],uint256[])'
+    );
     const addrSlot = '0x' + ADDR128;
     // Offsets pointing to two arrays whose length prefix is a huge value.
     const huge = 'ff'.repeat(32); // 2^256-1
@@ -214,7 +215,7 @@ describe('decodeContractCall adversarial inputs', () => {
 
   it('does not infinite-loop on a selector that DOES match but with truncated args', () => {
     const sig = 'foo(uint256)';
-    const selector = '0x' + keccakHex(sig).slice(0, 8);
+    const selector = selectorOf(sig);
     const abi = JSON.stringify([
       { type: 'function', name: 'foo', inputs: [{ name: 'x', type: 'uint256' }] },
     ]);
@@ -233,7 +234,7 @@ describe('decodeContractCall adversarial inputs', () => {
 
   it('handles a string arg whose declared length exceeds the calldata', () => {
     const sig = 'setName(string)';
-    const selector = '0x' + keccakHex(sig).slice(0, 8);
+    const selector = selectorOf(sig);
     const abi = JSON.stringify([
       { type: 'function', name: 'setName', inputs: [{ name: 'who', type: 'string' }] },
     ]);
@@ -266,8 +267,8 @@ describe('resolveSearchPath adversarial inputs', () => {
   });
 
   it('does not produce a path with embedded whitespace', () => {
-    // A 64-hex tx hash with embedded spaces should NOT decode to a path
-    // (the resolver only trims surrounding whitespace, not internal).
+    // A short hex value with an embedded space must never yield a path
+    // that carries the space.
     const polluted = '01234567' + ' ' + '0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab';
     const result = resolveSearchPath(polluted);
     if ('path' in result) {

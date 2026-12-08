@@ -168,13 +168,13 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 	tokenPendingBlock := "0x5"
 	wrongHashBlock := "0x6"
 	missingHashBlock := "0x7"
-	completeBlockHash := "0x" + strings.Repeat("a", 64)
-	pendingBlockHash := "0x" + strings.Repeat("b", 64)
-	conflictBlockHash := "0x" + strings.Repeat("c", 64)
-	conflictOtherBlockHash := "0x" + strings.Repeat("d", 64)
-	tokenPendingBlockHash := "0x" + strings.Repeat("e", 64)
-	wrongHashCanonicalBlockHash := "0x" + strings.Repeat("f", 64)
-	missingHashCanonicalBlockHash := "0x" + strings.Repeat("0", 64)
+	completeBlockHash := "0x" + strings.Repeat("a", 128)
+	pendingBlockHash := "0x" + strings.Repeat("b", 128)
+	conflictBlockHash := "0x" + strings.Repeat("c", 128)
+	conflictOtherBlockHash := "0x" + strings.Repeat("d", 128)
+	tokenPendingBlockHash := "0x" + strings.Repeat("e", 128)
+	wrongHashCanonicalBlockHash := "0x" + strings.Repeat("f", 128)
+	missingHashCanonicalBlockHash := "0x" + strings.Repeat("0", 128)
 	mustInsert(configs.BlocksCollection,
 		bson.M{
 			"result":         bson.M{"number": completeBlock, "hash": completeBlockHash},
@@ -213,13 +213,13 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 	contractMissing := "Q" + strings.Repeat("e", 128)
 	contractGenesis := "Q" + strings.Repeat("f", 128)
 	contractConflict := "Q" + strings.Repeat("0", 128)
-	hashComplete := "0x" + strings.Repeat("1", 64)
-	hashPending := "0x" + strings.Repeat("2", 64)
-	hashMissing := "0x" + strings.Repeat("3", 64)
-	hashConflict := "0x" + strings.Repeat("4", 64)
-	hashTokenPending := "0x" + strings.Repeat("5", 64)
-	hashWrongBlockHash := "0x" + strings.Repeat("6", 64)
-	hashHashless := "0x" + strings.Repeat("7", 64)
+	hashComplete := "0x" + strings.Repeat("1", 128)
+	hashPending := "0x" + strings.Repeat("2", 128)
+	hashMissing := "0x" + strings.Repeat("3", 128)
+	hashConflict := "0x" + strings.Repeat("4", 128)
+	hashTokenPending := "0x" + strings.Repeat("5", 128)
+	hashWrongBlockHash := "0x" + strings.Repeat("6", 128)
+	hashHashless := "0x" + strings.Repeat("7", 128)
 
 	for _, fixture := range []struct {
 		block, hash, timestamp string
@@ -262,7 +262,7 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 		bson.M{
 			"contractAddress": contractComplete, "from": holder, "to": other,
 			"txHash": hashMissing, "blockNumber": missingBlock,
-			"blockHash": "0x" + strings.Repeat("8", 64), "blockNumberInt": int64(3),
+			"blockHash": "0x" + strings.Repeat("8", 128), "blockNumberInt": int64(3),
 		},
 		bson.M{
 			"contractAddress": contractComplete, "from": holder, "to": other,
@@ -277,7 +277,7 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 		bson.M{
 			"contractAddress": contractComplete, "from": holder, "to": other,
 			"txHash": hashWrongBlockHash, "blockNumber": wrongHashBlock,
-			"blockHash": "0x" + strings.Repeat("9", 64), "blockNumberInt": int64(6),
+			"blockHash": "0x" + strings.Repeat("9", 128), "blockNumberInt": int64(6),
 		},
 		bson.M{
 			"contractAddress": contractComplete, "from": holder, "to": other,

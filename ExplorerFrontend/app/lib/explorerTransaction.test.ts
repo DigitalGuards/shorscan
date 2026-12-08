@@ -1,10 +1,15 @@
 import { sendExplorerTransaction } from './explorerTransaction';
 
-const GENESIS = '0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4';
-const HASH = `0x${'12'.repeat(32)}`;
+// Block 0 of the relaunched test network (chain id 3151910, 64-byte hashes).
+const GENESIS =
+  '0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad' +
+  '3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10';
+const HASH = `0x${'12'.repeat(64)}`;
+// Block 0 of the earlier network, 32 bytes wide.
+const OLD_GENESIS = '0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4';
 const TX = { from: `Q${'1'.repeat(128)}`, to: `Q${'2'.repeat(128)}`, data: '0x01020304' };
 
-function providerFixture(chain = '0x301825', genesis: unknown = { number: '0x0', hash: GENESIS }) {
+function providerFixture(chain = '0x301826', genesis: unknown = { number: '0x0', hash: GENESIS }) {
   const request = jest.fn(({ method }: { method: string }): Promise<unknown> => {
     if (method === 'qrl_chainId') return Promise.resolve(chain);
     if (method === 'qrl_getBlockByNumber') return Promise.resolve(genesis);
@@ -25,11 +30,11 @@ describe('explorer contract write network binding', () => {
     ]);
     expect(provider.request).toHaveBeenLastCalledWith({
       method: 'qrl_sendTransaction',
-      params: [{ ...TX, chainId: '0x301825' }],
+      params: [{ ...TX, chainId: '0x301826' }],
     });
   });
 
-  it.each(['0x539', '3151909', 'invalid'])(
+  it.each(['0x539', '0x301825', '3151910', 'invalid'])(
     'rejects mismatched or malformed chain %s before signing',
     async (chain) => {
       const provider = providerFixture(chain);
@@ -38,14 +43,33 @@ describe('explorer contract write network binding', () => {
     }
   );
 
-  it.each([null, { number: '0x0', hash: HASH }, { number: '0x1', hash: GENESIS }])(
+  it.each([
+    null,
+    { number: '0x0', hash: HASH },
+    { number: '0x1', hash: GENESIS },
+    { number: '0x0', hash: OLD_GENESIS },
+  ])(
     'rejects an unqualified genesis',
     async (genesis) => {
-      const provider = providerFixture('0x301825', genesis);
+      const provider = providerFixture('0x301826', genesis);
       await expect(sendExplorerTransaction(provider, TX)).rejects.toThrow(/genesis/);
       expect(provider.request).toHaveBeenCalledTimes(2);
     }
   );
+
+  it('refuses a 32-byte transaction hash from the wallet', async () => {
+    const provider = providerFixture();
+    provider.request.mockImplementation(({ method }: { method: string }) =>
+      Promise.resolve(
+        method === 'qrl_chainId'
+          ? '0x301826'
+          : method === 'qrl_getBlockByNumber'
+            ? { number: '0x0', hash: GENESIS }
+            : `0x${'12'.repeat(32)}`
+      )
+    );
+    await expect(sendExplorerTransaction(provider, TX)).rejects.toThrow(/invalid transaction hash/);
+  });
 
   it('does not reuse an earlier network qualification', async () => {
     const provider = providerFixture();

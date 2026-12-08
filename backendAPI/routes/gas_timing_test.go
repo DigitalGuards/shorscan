@@ -41,11 +41,11 @@ func TestGasAndPendingETARoutesWithOptionalTiming(t *testing.T) {
 	configs.SyncStateCollection = database.Collection("sync_state")
 	configs.PendingTransactionsCollection = database.Collection("pending_transactions")
 	configs.CoinGeckoCollection = database.Collection("coingecko")
-	hash := "0x" + strings.Repeat("a", 64)
+	hash := "0x" + strings.Repeat("a", 128)
 	if _, err := configs.PendingTransactionsCollection.InsertOne(ctx, bson.M{"_id": hash, "status": "pending", "gas": "0x5208", "gasPrice": "0x2"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := configs.PendingTransactionsCollection.InsertOne(ctx, bson.M{"_id": "0x" + strings.Repeat("b", 64), "status": "pending", "gas": "0x5208", "gasPrice": "0x4"}); err != nil {
+	if _, err := configs.PendingTransactionsCollection.InsertOne(ctx, bson.M{"_id": "0x" + strings.Repeat("b", 128), "status": "pending", "gas": "0x5208", "gasPrice": "0x4"}); err != nil {
 		t.Fatal(err)
 	}
 	gin.SetMode(gin.TestMode)

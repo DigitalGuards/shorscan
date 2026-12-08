@@ -107,6 +107,11 @@ func RevalidateVerificationTarget(ctx context.Context, target models.Verificatio
 	return nil
 }
 
+// chainHashHexLength is the hex width of a block or transaction hash: 64
+// bytes (Keccak-512) since the QRL 2.0 relaunch. The target is compared
+// with the live node, which only serves this width.
+const chainHashHexLength = 128
+
 func validateVerificationTarget(target models.VerificationTarget) error {
 	if target.Address == "" || target.CreationBlockNumber == "" ||
 		target.CreationBlockHash == "" || target.ChainID == "" ||
@@ -124,7 +129,7 @@ func validateVerificationTarget(target models.VerificationTarget) error {
 		len(addressHex) != 128 ||
 		!strings.HasPrefix(target.CreationBlockHash, "0x") ||
 		target.CreationBlockHash != strings.ToLower(target.CreationBlockHash) ||
-		len(blockHashHex) != 64 ||
+		len(blockHashHex) != chainHashHexLength ||
 		target.DeployedCodeSHA256 != strings.ToLower(target.DeployedCodeSHA256) ||
 		len(target.DeployedCodeSHA256) != 64 {
 		return fmt.Errorf("%w: malformed canonical identity", ErrVerificationTargetIncomplete)
@@ -141,7 +146,7 @@ func validateVerificationTarget(target models.VerificationTarget) error {
 	if !target.GenesisContract {
 		creationTransactionHex := strings.TrimPrefix(target.CreationTransaction, "0x")
 		if !strings.HasPrefix(target.CreationTransaction, "0x") ||
-			len(creationTransactionHex) != 64 ||
+			len(creationTransactionHex) != chainHashHexLength ||
 			target.CreationTransaction != strings.ToLower(target.CreationTransaction) {
 			return fmt.Errorf("%w: malformed creation transaction", ErrVerificationTargetIncomplete)
 		}
@@ -186,7 +191,7 @@ func fetchBlockHash(ctx context.Context, blockNumber string) (string, error) {
 		return "", err
 	}
 	hash := strings.ToLower(block.Hash)
-	if len(strings.TrimPrefix(hash, "0x")) != 64 {
+	if len(strings.TrimPrefix(hash, "0x")) != chainHashHexLength {
 		return "", errors.New("node returned malformed block hash")
 	}
 	return hash, nil

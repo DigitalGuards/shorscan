@@ -6,7 +6,7 @@ import { FaucetError, sendFaucetDrip } from './faucet';
 const from = `Q${'1'.repeat(128)}`;
 const to = `Q${'2'.repeat(128)}`;
 const seed = '0x010000';
-const hash = `0x${'ab'.repeat(32)}`;
+const hash = `0x${'ab'.repeat(64)}`;
 const raw = '0x02010203';
 const mockWeb3 = {
   utils: {
@@ -92,6 +92,7 @@ describe('faucet transaction boundary', () => {
     {},
     { rawTransaction: '0x0', transactionHash: hash },
     { rawTransaction: raw, transactionHash: {} },
+    { rawTransaction: raw, transactionHash: `0x${'ab'.repeat(32)}` },
   ])('rejects malformed signer result %p before broadcast', async (value) => {
     mockWeb3.qrl.accounts.signTransaction.mockResolvedValue(value);
     await expect(sendFaucetDrip(to)).rejects.toBeInstanceOf(FaucetError);

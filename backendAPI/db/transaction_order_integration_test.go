@@ -77,7 +77,7 @@ func TestTransactionListsPreserveCanonicalPaginationAgainstMongo(t *testing.T) {
 	var fixtures []interface{}
 	hashes := make([]string, 105)
 	for i := range hashes {
-		hashes[i] = fmt.Sprintf("0x%064x", i+1)
+		hashes[i] = fmt.Sprintf("0x%0128x", i+1)
 		fixtures = append(fixtures, bson.M{
 			"blockNumber": "0x1", "txHash": hashes[i], "timeStamp": fmt.Sprintf("0x%08x", i+100),
 			"amountWei": "123", "paidFeesWei": "7", "receiptStatus": "0x1", "address": "counterparty",
@@ -141,7 +141,7 @@ func TestTransactionListsPreserveCanonicalPaginationAgainstMongo(t *testing.T) {
 	}
 	// Timestamps remain the sole public ordering key. Equal timestamps permit
 	// either hash order, but both visible rows must survive and hidden rows must not.
-	tieHashes := []string{fmt.Sprintf("0x%064x", 1001), fmt.Sprintf("0x%064x", 1002)}
+	tieHashes := []string{fmt.Sprintf("0x%0128x", 1001), fmt.Sprintf("0x%0128x", 1002)}
 	insert(configs.TransactionByAddressCollection, []interface{}{
 		bson.M{"blockNumber": "0x1", "txHash": tieHashes[0], "timeStamp": "0xfffffffe"},
 		bson.M{"blockNumber": "0x1", "txHash": tieHashes[1], "timeStamp": "0xfffffffe"},
