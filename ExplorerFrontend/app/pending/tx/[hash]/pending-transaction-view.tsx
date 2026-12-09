@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import axios from 'axios';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PendingTransaction, ContractMeta } from '@/app/types';
 import config from '../../../../config';
 import { isRecord } from '../../../lib/guards';
@@ -31,6 +31,8 @@ import TransactionFlow from '../../../components/TransactionFlow';
 import InterfaceText from '../../../components/InterfaceText';
 import { getTransactionKind } from '../../../lib/transactionKind';
 import { useIsMobile } from '../../../lib/hooks';
+import { blockIncludes } from '../../../lib/live/liveBlock';
+import { useLiveConnected, useLiveSignals } from '../../../lib/live/useLiveBlocks';
 import ContractMetadataProvenanceNotice, {
   trustedContractMetadataABI,
 } from '../../../components/ContractMetadataProvenanceNotice';
@@ -151,12 +153,32 @@ export default function PendingTransactionView({
   // ── Status poll ─────────────────────────────────────────────────────────
   // A mined tombstone redirects immediately. Other 404 responses probe /tx;
   // temporary failures keep polling and display an unavailable notice.
+  // While the live block stream is connected the poll slows down and stays
+  // as the fallback (a dropped transaction announces no block).
+  const liveConnected = useLiveConnected();
   const statusQuery = useQuery<{ status: PendingStatus }>({
     queryKey: ['pending-tx-status', pendingTx.hash],
     queryFn: () => fetchPendingTransactionStatus(pendingTx.hash),
     initialData: { status: 'pending' },
-    refetchInterval: (query) => pendingStatusPollInterval(query.state.data?.status),
+    refetchInterval: (query) => pendingStatusPollInterval(query.state.data?.status, liveConnected),
   });
+
+  // ── Live blocks ─────────────────────────────────────────────────────────
+  // A block that lists this transaction marks it mined at once. Every other
+  // block and every (re)connect triggers one status check, which also covers
+  // a hash list cut off at the API's limit and blocks missed in between.
+  const queryClient = useQueryClient();
+  const awaitingBlock =
+    statusQuery.data.status === 'pending' || statusQuery.data.status === 'unavailable';
+  useLiveSignals((signal) => {
+    if (signal.type === 'block' && blockIncludes(signal.block, pendingTx.hash)) {
+      queryClient.setQueryData<{ status: PendingStatus }>(['pending-tx-status', pendingTx.hash], {
+        status: 'mined',
+      });
+      return;
+    }
+    void statusQuery.refetch();
+  }, awaitingBlock);
 
   // ── ETA poll ────────────────────────────────────────────────────────────
   const etaQuery = useQuery<EtaResponse | null>({
