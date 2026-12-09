@@ -58,7 +58,7 @@ it('preserves pending data and recipient metadata for server and client callers'
     transaction,
     targetContract,
   });
-  expect(pendingStatusPollInterval('pending')).toBe(5000);
+  expect(pendingStatusPollInterval('pending')).toBe(2000);
 });
 
 it('accepts a real waiting transaction with null accessList, blockNumber, blockHash and transactionIndex', async () => {
