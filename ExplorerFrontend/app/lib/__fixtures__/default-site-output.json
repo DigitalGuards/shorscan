@@ -3390,5 +3390,5 @@
     "background_color": "#0b0d13"
   },
   "securityTxt": "# shorscan.com security contact, per RFC 9116.\n# Provided by DigitalGuards (KvK 91987482).\n\nContact: mailto:security@digitalguards.nl\nEncryption: https://shorscan.com/pgp-key.txt\n# PGP key fingerprint: EAE7 9D7C 2805 9C17 4870  13CB BE48 C074 FFF0 495D\nExpires: 2027-07-12T00:00:00.000Z\nPreferred-Languages: en, nl\nCanonical: https://shorscan.com/.well-known/security.txt\nPolicy: https://qrlwallet.com/security\n",
-  "openapiSha256": "7563bac7d5b5daf50787fb95491d7c321cb12d71db330c8ceb03fba623a6be4e"
+  "openapiSha256": "fef9c5345d013bc9bf8d0add55e30df4a3873f37f15ed812caa6e1a5da432abb"
 }

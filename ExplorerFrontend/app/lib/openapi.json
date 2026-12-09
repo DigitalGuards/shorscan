@@ -502,6 +502,66 @@
         }
       }
     },
+    "/api/live": {
+      "get": {
+        "tags": [
+          "Blocks"
+        ],
+        "operationId": "streamLiveBlocks",
+        "summary": "Live block stream (Server-Sent Events)",
+        "description": "A Server-Sent Events stream with one `block` event for each newly indexed block, sent as soon as the block is indexed. The first event is the newest block. On reconnect, send the `Last-Event-ID` header (the block number of the last event you received) to get the blocks you missed, as long as they are among the last 32; otherwise the stream starts with the newest block. A comment line every 20 seconds keeps the connection open. Each event lists up to 500 transaction hashes; `txHashesTruncated` marks a block with more. Open streams are capped per client address (HTTP 429) and in total (HTTP 503); both refusals carry `Retry-After`.",
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "description": "Block number of the last event received, sent by browsers automatically when they reconnect.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event stream. Every event has `id: <block number>`, `event: block` and a JSON `data` line.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveBlockEvent"
+                },
+                "example": "id: 1602\nevent: block\ndata: {\"number\":1602,\"hash\":\"0x6f1c...\",\"timestamp\":1796818464,\"txCount\":1,\"txHashes\":[\"0xf00d...\"],\"txHashesTruncated\":false}\n\n"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many open streams from this client address. Retry after the number of seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many live streams from this address"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The stream is switched off, the server is at its stream limit, or it is shutting down. Retry after the number of seconds in `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "too many live streams"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/blocks": {
       "get": {
         "tags": ["Blocks"],
@@ -3280,6 +3340,47 @@
       }
     },
     "schemas": {
+      "LiveBlockEvent": {
+        "type": "object",
+        "description": "The JSON `data` of one `block` event.",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "Block number."
+          },
+          "hash": {
+            "type": "string",
+            "description": "Block hash."
+          },
+          "timestamp": {
+            "type": "integer",
+            "description": "Block time, Unix seconds."
+          },
+          "txCount": {
+            "type": "integer",
+            "description": "Number of transactions in the block."
+          },
+          "txHashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Transaction hashes in block order, at most 500."
+          },
+          "txHashesTruncated": {
+            "type": "boolean",
+            "description": "True when the block holds more transactions than `txHashes` lists."
+          }
+        },
+        "required": [
+          "number",
+          "hash",
+          "timestamp",
+          "txCount",
+          "txHashes",
+          "txHashesTruncated"
+        ]
+      },
       "SlashingEvent": {
         "type": "object",
         "required": [

@@ -203,6 +203,24 @@ Returns the latest synced block number (from `sync_state` collection).
 { "blockNumber": 420 }
 ```
 
+#### `GET /live`
+A Server-Sent Events stream with one `block` event per newly indexed block. The handler follows the syncer's `last_synced_block` cursor with a MongoDB change stream (it polls the cursor every second while the stream is unavailable), reads each block whose ingestion completed, clears the block-paced route caches, then sends the block to every open stream.
+
+**Events:**
+```
+id: 420
+event: block
+data: {"number":420,"hash":"0x...","timestamp":1796818464,"txCount":2,"txHashes":["0x...","0x..."],"txHashesTruncated":false}
+```
+
+**Notes:**
+- The first event after connecting is the newest block. A client that reconnects with `Last-Event-ID` gets the blocks it missed while they are among the last 32.
+- A replaced block (reorg) is sent again with the same number and its new hash.
+- A comment line (`: ping`) every 20 seconds keeps proxies from closing an idle stream.
+- `txHashes` lists at most 500 hashes; `txHashesTruncated` marks a block with more.
+- Open streams are capped per client address (IPv4 address or IPv6 /64, HTTP 429) and in total (HTTP 503). Both refusals carry `Retry-After: 60`.
+- A reverse proxy must pass the stream through unbuffered; see `location = /api/live` in `nginx.conf.example`.
+
 #### `GET /blocksizes`
 Returns historical average block size data for charts.
 
@@ -1185,6 +1203,9 @@ type PendingTransaction struct {
 | `HTTPS_PORT` | No* | -- | HTTPS listen port (production mode; required if `APP_ENV=production`) |
 | `CERT_PATH` | No* | -- | TLS certificate file path (required if `APP_ENV=production`) |
 | `KEY_PATH` | No* | -- | TLS private key file path (required if `APP_ENV=production`) |
+| `LIVE_STREAM` | No | on | `off` switches the live block stream off; `GET /live` then answers 503 |
+| `LIVE_MAX_STREAMS` | No | `2000` | Most open `GET /live` streams for the whole process |
+| `LIVE_MAX_STREAMS_PER_CLIENT` | No | `50` | Most open `GET /live` streams per client address (IPv4 address or IPv6 /64) |
 
 ### .env File
 

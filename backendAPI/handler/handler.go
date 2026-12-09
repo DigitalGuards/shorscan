@@ -5,6 +5,7 @@ import (
 	"backendAPI/configs"
 	"backendAPI/db"
 	"backendAPI/explainauth"
+	"backendAPI/live"
 	"backendAPI/models"
 	"backendAPI/routes"
 	"backendAPI/verification"
@@ -241,6 +242,23 @@ func RequestHandler() {
 	// every other route unaffected, so it never blocks startup.
 	startMarketCollector()
 
+	// Live block stream (GET /live): follows the syncer's cursor and pushes
+	// each completed block to open pages. LIVE_STREAM=off leaves /live
+	// answering 503.
+	var liveHub *live.Hub
+	if live.EnabledFromEnv(os.Getenv) {
+		liveSource := live.NewMongoSource(configs.BlocksCollection, configs.SyncStateCollection, db.CompletedBlockIngestionState)
+		liveHub = live.NewHub(liveSource, live.OptionsFromEnv(os.Getenv), func() {
+			routes.InvalidateBlockPacedCaches()
+		})
+		liveHub.Start(liveSource)
+		defer liveHub.Close()
+		routes.SetLiveHub(liveHub)
+		log.Println("Live block stream ready")
+	} else {
+		log.Println("Live block stream switched off (LIVE_STREAM)")
+	}
+
 	// Configure routes
 	log.Println("Configuring API routes...")
 	routes.UserRoute(router)
@@ -292,6 +310,11 @@ func RequestHandler() {
 		}
 	case sig := <-sigCh:
 		log.Printf("Received signal %s; shutting down HTTP server...", sig)
+		// End open live streams first; Shutdown waits for active requests
+		// and a stream never finishes on its own.
+		if liveHub != nil {
+			liveHub.Close()
+		}
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
