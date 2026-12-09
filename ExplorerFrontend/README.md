@@ -142,7 +142,7 @@ The frontend uses a single `.env` file for all environment variables.
   - The pending transaction page and the waiting view check the transaction on each new block, and open the confirmed transaction as soon as a block lists it.
   - The transaction page counts its confirmations up from the blocks, until 24.
   - The home page refreshes quietly in place on each new block.
-- One stream per browser: the visible tab that holds a Web Lock opens the EventSource and passes the events to the other tabs over a BroadcastChannel. A hidden tab gives the stream up after 15 seconds. Without these browser features every tab opens its own.
+- One stream per browser: the visible tab that holds a Web Lock opens the EventSource and passes the events to the other tabs over a BroadcastChannel. A hidden tab gives the stream up after 15 seconds. Without these browser features, or when the browser refuses the lock, every tab opens its own.
 - A stream the server refused is tried again after about 5 seconds, doubling up to about 60 seconds. A dropped one is reconnected by the browser, which replays the missed blocks.
 - Polling stays as the fallback and slows down while the stream is connected.
 

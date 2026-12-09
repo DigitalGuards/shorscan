@@ -115,6 +115,8 @@ export class LiveConnection {
   /** Set while this tab holds the stream or waits for the lock. */
   private lease: Lease | null = null;
   private leading = false;
+  /** Set once the lock request failed: this tab keeps its own stream and shares nothing. */
+  private solo = false;
   private stream: LiveStream | null = null;
   private streamToken: object | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -181,7 +183,7 @@ export class LiveConnection {
     this.stopWatchingVisibility ??= this.env.onVisibilityChange(() => {
       this.update();
     });
-    if (this.channel || !this.env.openChannel || !this.env.requestLock) return;
+    if (this.channel || this.solo || !this.env.openChannel || !this.env.requestLock) return;
     this.channel = this.env.openChannel((message) => {
       this.onMessage(message);
     });
@@ -203,7 +205,7 @@ export class LiveConnection {
     const lease: Lease = { abort: new AbortController(), release: null };
     this.lease = lease;
     const { requestLock } = this.env;
-    if (!requestLock || !this.channel) {
+    if (this.solo || !requestLock || !this.channel) {
       this.startLeading();
       return;
     }
@@ -219,9 +221,14 @@ export class LiveConnection {
       .catch(() => undefined)
       .finally(() => {
         if (this.lease !== lease) return;
-        // The lock ended although this tab still holds the lease: start over.
+        // The request failed or ended on its own, for example in a browser that refuses Web Locks once site
+        // storage is blocked. Asking again would fail the same way at once and freeze the page in a loop, so
+        // this tab stops sharing and holds its own stream from now on.
         this.lease = null;
         this.stopLeading();
+        this.solo = true;
+        this.channel?.close();
+        this.channel = null;
         this.update();
       });
   }

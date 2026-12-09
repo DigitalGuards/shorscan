@@ -310,6 +310,66 @@ describe('one tab', () => {
     withLocksOnly.subscribe(() => undefined);
     expect(opened).toHaveBeenCalledTimes(1);
   });
+
+  it('holds its own stream when the browser refuses Web Locks, and never asks again', async () => {
+    const streams: FakeStream[] = [];
+    const channelClosed = jest.fn();
+    const visibilityListeners = new Set<() => void>();
+    let visible = true;
+    let refusals = 0;
+    // A browser that blocks site storage refuses every lock request at once. After five refusals this fake
+    // only waits, so a tab that keeps asking fails the count below and cannot hang the test.
+    const requestLock = jest.fn(() =>
+      refusals++ < 5
+        ? Promise.reject(new Error('SecurityError: Access to the Locks API is denied in this context.'))
+        : new Promise<void>(() => undefined)
+    );
+    const refused = new LiveConnection('/api/live', {
+      openStream(url, handlers) {
+        const stream = new FakeStream(url, handlers);
+        streams.push(stream);
+        return stream;
+      },
+      requestLock,
+      openChannel: () => ({ post: () => undefined, close: channelClosed }),
+      isVisible: () => visible,
+      onVisibilityChange(listener) {
+        visibilityListeners.add(listener);
+        return () => {
+          visibilityListeners.delete(listener);
+        };
+      },
+      random: () => 0.5,
+    });
+    const setVisible = (value: boolean): void => {
+      visible = value;
+      for (const listener of [...visibilityListeners]) listener();
+    };
+    const signals: LiveSignal[] = [];
+    refused.subscribe((signal) => {
+      signals.push(signal);
+    });
+    await settle();
+    expect(requestLock).toHaveBeenCalledTimes(1);
+    expect(channelClosed).toHaveBeenCalledTimes(1);
+    expect(streams).toHaveLength(1);
+    streams[0]?.open();
+    streams[0]?.block(blockData(10));
+    expect(refused.isConnected()).toBe(true);
+    expect(signals.map((signal) => (signal.type === 'block' ? signal.block.number : signal.type))).toEqual([
+      'resync',
+      10,
+    ]);
+
+    // Hidden past the linger and back: the tab opens its own stream again without the lock.
+    setVisible(false);
+    jest.advanceTimersByTime(LIVE_HIDDEN_LINGER_MS);
+    expect(streams[0]?.closed).toBe(true);
+    setVisible(true);
+    await settle();
+    expect(streams).toHaveLength(2);
+    expect(requestLock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('several tabs', () => {
