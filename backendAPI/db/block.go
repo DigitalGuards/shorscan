@@ -17,6 +17,10 @@ import (
 )
 
 const completedBlockIngestionState = "complete"
+
+// CompletedBlockIngestionState marks a block whose companion rows were all
+// written. Readers outside this package (the live block stream) filter on it.
+const CompletedBlockIngestionState = completedBlockIngestionState
 const blockHeightUniqueIndexName = "blockNumberInt_desc_idx"
 
 var validBlockIngestionStates = primitive.A{"pending", completedBlockIngestionState}
