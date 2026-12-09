@@ -13,14 +13,14 @@ test('gas and pending transaction data stay visible when timing is unknown', asy
     gasPriceHistogram: [],
   } }));
   await page.goto('/gas');
-  const blockTime = page.locator('.card').filter({ has: page.getByText('Avg Block Time', { exact: true }) });
+  const blockTime = page.locator('.kpi-tile').filter({ has: page.getByText('Avg Block Time', { exact: true }) });
   await expect(blockTime.locator('p').nth(1)).toHaveText('-');
-  const gasPrice = page.locator('.card').filter({ has: page.getByText('Avg Gas Price', { exact: true }) });
+  const gasPrice = page.locator('.kpi-tile').filter({ has: page.getByText('Avg Gas Price', { exact: true }) });
   await expect(gasPrice.locator('p').nth(1)).toHaveText('1.00 Shor');
-  const mempool = page.locator('.card').filter({ has: page.getByText('Mempool Size', { exact: true }) });
+  const mempool = page.locator('.kpi-tile').filter({ has: page.getByText('Mempool Size', { exact: true }) });
   await expect(mempool.locator('p').nth(1)).toHaveText('7');
 
-  const hash = `0x${(21).toString(16).padStart(64, '0')}`;
+  const hash = `0x${(21).toString(16).padStart(128, '0')}`;
   const fixtureURL = new URL(`/__fixture/pending/${hash}?status=pending`, page.url());
   fixtureURL.port = '18091';
   const response = await request.post(fixtureURL.href);

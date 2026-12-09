@@ -3,6 +3,7 @@ package routes
 import (
 	"backendAPI/cache"
 	"backendAPI/db"
+	"backendAPI/live"
 	"backendAPI/middleware"
 	"context"
 	"net/http"
@@ -52,10 +53,47 @@ import (
 //   - Anything > 30s should be re-justified here, longer TTLs hide real
 //     changes that users notice (block height, gas price spikes).
 //
+// Block-paced keys are also cleared early: the live block stream (GET /live)
+// calls InvalidateBlockPacedCaches before it announces a block, so a page
+// that refetches on the announcement sees the new block at once. Keys that
+// change when a block completes belong in blockPacedCacheKeys or
+// blockPacedCachePrefixes below.
+//
 // To change a TTL: edit the call site and update the row above so the
 // inventory stays accurate. Two minutes of doc-keeping costs less than
 // chasing a stale-cache bug.
 var routeCache = cache.New()
+
+var (
+	blockPacedCacheKeys     = []string{"latestblock", "latest-txs", "overview", "gas:summary", "contracts:counts"}
+	blockPacedCachePrefixes = []string{"blocks:", "txs:", "addr:", "pending-tx:", "eta:"}
+)
+
+// InvalidateBlockPacedCaches clears every cached answer that changes when a
+// block completes and returns how many entries it removed.
+func InvalidateBlockPacedCaches() int {
+	return routeCache.Invalidate(blockPacedCacheKeys, blockPacedCachePrefixes)
+}
+
+// liveHub serves GET /live. The handler sets it before UserRoute; nil means
+// the stream is switched off (LIVE_STREAM=off) and /live answers 503.
+var liveHub *live.Hub
+
+// SetLiveHub installs the hub behind GET /live.
+func SetLiveHub(h *live.Hub) {
+	liveHub = h
+}
+
+// handleLive serves GET /live: a Server-Sent Events stream with one
+// `event: block` message per newly completed block.
+func handleLive(c *gin.Context) {
+	if liveHub == nil {
+		c.Header("Retry-After", "300")
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "live stream disabled"})
+		return
+	}
+	liveHub.ServeStream(c.Writer, c.Request, c.ClientIP())
+}
 
 // stopCacheJanitor terminates the routeCache janitor goroutine.
 var stopCacheJanitor func()
@@ -110,6 +148,7 @@ func UserRoute(router *gin.Engine) {
 	stopCacheJanitor = routeCache.StartJanitor(time.Minute)
 
 	router.GET("/health", handleHealth)
+	router.GET("/live", handleLive)
 
 	// Contract-verification endpoints (POST /contract/verify, GET
 	// /contract/verify/:jobId, GET /contract/compiler-info). The

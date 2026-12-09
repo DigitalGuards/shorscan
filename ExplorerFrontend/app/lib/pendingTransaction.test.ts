@@ -58,7 +58,7 @@ it('preserves pending data and recipient metadata for server and client callers'
     transaction,
     targetContract,
   });
-  expect(pendingStatusPollInterval('pending')).toBe(5000);
+  expect(pendingStatusPollInterval('pending')).toBe(2000);
 });
 
 it('accepts a real waiting transaction with null accessList, blockNumber, blockHash and transactionIndex', async () => {
@@ -83,4 +83,13 @@ it('still rejects values the backend never sends', async () => {
     get.mockResolvedValueOnce({ data: { transaction: { ...base, ...bad } } });
     expect((await fetchPendingTransactionStatus(hash)).status).toBe('unavailable');
   }
+});
+
+it('polls slowly as a fallback while the live block stream is connected', () => {
+  expect(pendingStatusPollInterval('pending', true)).toBe(15000);
+  expect(pendingStatusPollInterval(undefined, true)).toBe(15000);
+  // A failing lookup keeps its own pace, connected or not.
+  expect(pendingStatusPollInterval('unavailable', true)).toBe(5000);
+  expect(pendingStatusPollInterval('mined', true)).toBe(false);
+  expect(pendingStatusPollInterval('dropped', true)).toBe(false);
 });

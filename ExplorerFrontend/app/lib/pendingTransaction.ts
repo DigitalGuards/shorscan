@@ -111,6 +111,18 @@ export async function fetchPendingTransactionStatus(hash: string): Promise<Pendi
   }
 }
 
-export function pendingStatusPollInterval(status?: PendingStatus): number | false {
-  return status === 'mined' || status === 'dropped' ? false : 5000;
+/**
+ * How often the pending page asks for its transaction's status. The syncer
+ * notices a new block within 2 s, so a 2 s poll turns the page confirmed
+ * within about 4 s of the block. With the live block stream connected the page
+ * checks on every block instead, and a 15 s poll remains as the fallback.
+ * Stops once the transaction is mined or dropped, and slows to 5 s while the
+ * status lookup is failing.
+ */
+export function pendingStatusPollInterval(status?: PendingStatus, live = false): number | false {
+  if (status === 'mined' || status === 'dropped') return false;
+  // 'unavailable' covers 429, 5xx and network errors: keep the old pace
+  // there, so open tabs do not add load while the handler struggles.
+  if (status === 'unavailable') return 5000;
+  return live ? 15000 : 2000;
 }

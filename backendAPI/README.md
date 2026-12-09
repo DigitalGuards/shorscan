@@ -143,6 +143,7 @@ pm2 start ./backendAPI.exe --name "handler"
 |----------|--------|-------------|
 | `/overview` | GET | Network statistics (market cap, price, wallet count, circulating supply, validators, contracts) |
 | `/latestblock` | GET | Current block height |
+| `/live` | GET | Server-Sent Events stream: one `block` event per newly indexed block |
 | `/debug/blocks` | GET | Debug endpoint showing total blocks and latest block |
 
 ### Blocks

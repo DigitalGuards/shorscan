@@ -104,7 +104,9 @@ const gas = {
 };
 
 // Pending lifecycle state is isolated to synthetic hashes and this loopback server.
-const pendingHashes = new Map([21, 22, 23, 24, 25, 26, 27, 28, 29].map((id) => [hash(id), id]));
+const pendingHashes = new Map(
+  [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].map((id) => [hash(id), id])
+);
 const pendingStates = new Map();
 // Malformed wire text exercises HTML and inline hydration payload escaping.
 const scriptLikeInput =
@@ -138,9 +140,105 @@ const pendingFixture = (id) => ({
   type: '0x2',
 });
 
+// Live block stream (GET /live) as the API serves it. Off by default, so the
+// other specs keep polling: 'off' answers 404 as before, 'refuse' answers 503.
+const frontendOrigin = 'http://127.0.0.1:18090';
+const firstLiveBlock = {
+  number: 233700,
+  hash: hash(500),
+  timestamp,
+  txCount: 0,
+  txHashes: [],
+  txHashesTruncated: false,
+};
+const live = { mode: 'off', head: 233700, blocks: [firstLiveBlock], clients: new Set(), log: [] };
+const liveFrame = (block) => `id: ${block.number}\nevent: block\ndata: ${JSON.stringify(block)}\n\n`;
+
+function liveFixture(request, response, url) {
+  const path = url.pathname;
+  if (path === '/live') {
+    const lastEventId = request.headers['last-event-id'] ?? null;
+    live.log.push({ mode: live.mode, lastEventId });
+    if (live.mode !== 'open') {
+      response.writeHead(live.mode === 'refuse' ? 503 : 404, {
+        'Content-Type': 'application/json',
+        'Retry-After': '60',
+        'Access-Control-Allow-Origin': frontendOrigin,
+      });
+      response.end(JSON.stringify({ error: 'Live stream unavailable' }));
+      return true;
+    }
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'Access-Control-Allow-Origin': frontendOrigin,
+    });
+    // A short retry keeps the reconnect test quick; the API sends 5000.
+    response.write(': live blocks\nretry: 1000\n\n');
+    const last = Number(lastEventId);
+    const replay =
+      Number.isSafeInteger(last) && last > 0
+        ? live.blocks.filter((block) => block.number > last)
+        : live.blocks.slice(-1);
+    for (const block of replay) response.write(liveFrame(block));
+    live.clients.add(response);
+    request.on('close', () => live.clients.delete(response));
+    return true;
+  }
+  if (request.method === 'GET' && path === '/__fixture/live') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ mode: live.mode, open: live.clients.size, log: live.log }));
+    return true;
+  }
+  if (request.method !== 'POST' || !path.startsWith('/__fixture/live')) return false;
+  if (path === '/__fixture/live') {
+    const mode = url.searchParams.get('mode');
+    if (!['off', 'open', 'refuse'].includes(mode)) {
+      response.writeHead(400);
+      response.end();
+      return true;
+    }
+    if (url.searchParams.get('reset') === '1') {
+      for (const client of live.clients) client.end();
+      live.clients.clear();
+      const head = Number(url.searchParams.get('head') ?? firstLiveBlock.number);
+      live.blocks = [{ ...firstLiveBlock, number: head }];
+      live.head = head;
+      live.log = [];
+    }
+    live.mode = mode;
+  } else if (path === '/__fixture/live/block') {
+    const number = Number(url.searchParams.get('number'));
+    const txHashes = url.searchParams.getAll('tx');
+    const block = {
+      number,
+      hash: hash(600 + number - firstLiveBlock.number),
+      timestamp: timestamp + (number - firstLiveBlock.number) * 60,
+      txCount: txHashes.length,
+      txHashes,
+      txHashesTruncated: false,
+    };
+    live.blocks.push(block);
+    live.head = Math.max(live.head, number);
+    for (const client of live.clients) client.write(liveFrame(block));
+  } else if (path === '/__fixture/live/drop') {
+    // As a server restart: every stream ends, the browser reconnects by itself.
+    for (const client of live.clients) client.end();
+    live.clients.clear();
+  } else {
+    response.writeHead(404);
+    response.end();
+    return true;
+  }
+  response.writeHead(204);
+  response.end();
+  return true;
+}
+
 createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const path = url.pathname;
+  if (liveFixture(request, response, url)) return;
   if (request.method === 'POST' && path.startsWith('/__fixture/pending/')) {
     const fixtureHash = path.slice('/__fixture/pending/'.length);
     const state = url.searchParams.get('status');
@@ -162,7 +260,7 @@ createServer((request, response) => {
     '/gas/summary': gas,
     '/txs': { txs, total: txs.length },
     '/transactions': { response: txs },
-    '/latestblock': { blockNumber: 233700, qrlUsdPrice: overview.currentPrice },
+    '/latestblock': { blockNumber: live.head, qrlUsdPrice: overview.currentPrice },
     '/blocks': { blocks, total: 233700 },
     '/epoch': {
       headEpoch: '5000',
@@ -318,7 +416,7 @@ createServer((request, response) => {
   }
   response.writeHead(statusCode ?? (data ? 200 : 404), {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:18090',
+    'Access-Control-Allow-Origin': frontendOrigin,
   });
   response.end(JSON.stringify(data ?? { error: 'No local fixture for this endpoint' }));
 }).listen(18091, '127.0.0.1', () => console.log('Local fixture API: http://127.0.0.1:18091'));

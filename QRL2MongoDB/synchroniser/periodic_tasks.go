@@ -226,14 +226,38 @@ func StartWalletCountSync(stopCh <-chan struct{}) {
 }
 
 // processBlockPeriodically checks for new blocks and processes them
+// headPollInterval is how often the syncer asks the node for its head. A
+// block becomes visible on the explorer, and a pending transaction turns
+// confirmed, within this time of the node importing it. When nothing is new
+// a tick costs one qrl_blockNumber call and one indexed sync-state read.
+// Ticks never overlap: the ticker drops ticks while a run is still going.
+const headPollInterval = 2 * time.Second
+
+// headFailureBackoff spaces out head polls while the node keeps failing, so
+// an outage logs (here and in the rpc layer) at the old 30 s rate rather than
+// on every 2 s tick. Only the ticker goroutine touches headRetryAfter.
+const headFailureBackoff = 30 * time.Second
+
+var headRetryAfter time.Time
+
 func processBlockPeriodically() {
-	configs.Logger.Info("Starting block processing check")
+	configs.Logger.Debug("Starting block processing check")
+
+	if time.Now().Before(headRetryAfter) {
+		return
+	}
 
 	// Process the latest block
 	latestBlock, err := rpc.GetLatestBlock()
 	if err != nil {
-		configs.Logger.Error("Failed to get latest block", zap.Error(err))
+		configs.Logger.Error("Failed to get latest block; next head poll in 30 s",
+			zap.Error(err))
+		headRetryAfter = time.Now().Add(headFailureBackoff)
 		return
+	}
+	if !headRetryAfter.IsZero() {
+		configs.Logger.Info("Head poll recovered")
+		headRetryAfter = time.Time{}
 	}
 
 	// Collections and the genesis block are guaranteed by Sync() before this
@@ -242,14 +266,15 @@ func processBlockPeriodically() {
 	// normal path and starts processing at block 0x1.
 	lastProcessedBlock := db.GetLastKnownBlockNumber()
 
-	// Log both states to help diagnose issues
-	configs.Logger.Info("Block sync status",
+	// Log both states to help diagnose issues. Debug level: this runs every
+	// headPollInterval, and the lines below say when a block is processed.
+	configs.Logger.Debug("Block sync status",
 		zap.String("lastProcessedBlock", lastProcessedBlock),
 		zap.String("latestNetworkBlock", latestBlock))
 
 	// Check if we need to process any blocks at all
 	if utils.CompareHexNumbers(latestBlock, lastProcessedBlock) <= 0 {
-		configs.Logger.Info("No new blocks to process",
+		configs.Logger.Debug("No new blocks to process",
 			zap.String("latest_db", lastProcessedBlock),
 			zap.String("latest_node", latestBlock))
 		return
@@ -442,14 +467,14 @@ func singleBlockInsertion(stopCh <-chan struct{}) {
 	var wg sync.WaitGroup
 	wg.Add(3) // Block processing, data updates, gap detection
 
-	// Start periodic block processing task (every 30 seconds)
+	// Start periodic block processing task (every headPollInterval)
 	go func() {
 		defer wg.Done()
 		configs.Logger.Info("Starting periodic task",
 			zap.String("task", "block_processing"),
-			zap.Duration("interval", time.Second*30))
+			zap.Duration("interval", headPollInterval))
 
-		ticker := time.NewTicker(time.Second * 30)
+		ticker := time.NewTicker(headPollInterval)
 		defer ticker.Stop()
 
 		// Run immediately on start

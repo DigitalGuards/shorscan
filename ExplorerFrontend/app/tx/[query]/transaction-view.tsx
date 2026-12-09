@@ -1,7 +1,7 @@
 'use client';
 import InterfaceText from '../../components/InterfaceText';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import axios from 'axios';
@@ -25,6 +25,7 @@ import {
   parseBigIntQuantity,
 } from '../../lib/explorerTelemetry';
 import { useIsMobile } from '../../lib/hooks';
+import { useLiveConnected, useLiveSignals } from '../../lib/live/useLiveBlocks';
 import config from '../../../config';
 import CopyButton from '../../components/CopyButton';
 import Breadcrumbs from '../../components/Breadcrumbs';
@@ -107,12 +108,17 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
     !preferences.hideZeroTokenTransfers || !isZeroTokenTransfer(transfer));
   const hiddenTransfers = (transaction.tokenTransfers?.length || 0) - tokenTransfers.length;
 
-  // Poll /latestblock so the confirmation count ticks up live; stops
-  // once we cross the terminal-confirmations threshold to bound load
-  // on long-lived tabs. /latestblock is cached server-side for 5s
-  // (iter 15 audit), so concurrent visitors fan into one DB hit per
-  // bucket.
+  // The confirmation count ticks up live until the terminal-confirmations
+  // threshold, which bounds the load of long-lived tabs. Each block on the
+  // live stream moves it without a request; /latestblock is polled every
+  // 5 s without the stream and every 30 s as the fallback with it. The
+  // endpoint is cached server-side for 5 s (iter 15 audit), so concurrent
+  // visitors fan into one DB hit per bucket.
   const ssrConfirmations = getConfirmations(transaction.blockNumber, transaction.latestBlock);
+  const tracksConfirmations =
+    ssrConfirmations !== null && ssrConfirmations < TERMINAL_CONFIRMATIONS;
+  const liveConnected = useLiveConnected();
+  const [liveLatest, setLiveLatest] = useState(0);
   const latestBlockQuery = useQuery<{ blockNumber: number; qrlUsdPrice?: number }>({
     queryKey: ['latestblock'],
     queryFn: async () => {
@@ -124,11 +130,16 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
           payload && typeof payload.qrlUsdPrice === 'number' ? payload.qrlUsdPrice : undefined,
       };
     },
-    enabled: ssrConfirmations !== null && ssrConfirmations < TERMINAL_CONFIRMATIONS,
+    enabled: tracksConfirmations,
     refetchInterval: (q) => {
-      const latest = q.state.data?.blockNumber ?? transaction.latestBlock;
+      const latest = Math.max(
+        q.state.data?.blockNumber ?? 0,
+        transaction.latestBlock ?? 0,
+        liveLatest
+      );
       const live = getConfirmations(transaction.blockNumber, latest);
-      return live !== null && live < TERMINAL_CONFIRMATIONS ? 5000 : false;
+      if (live === null || live >= TERMINAL_CONFIRMATIONS) return false;
+      return liveConnected ? 30000 : 5000;
     },
     refetchIntervalInBackground: false,
   });
@@ -136,10 +147,17 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
   const effectiveLatest = Math.max(
     transaction.latestBlock ?? 0,
     latestBlockQuery.data?.blockNumber ?? 0,
+    liveLatest,
   );
   const confirmations = getConfirmations(
     transaction.blockNumber,
     effectiveLatest > 0 ? effectiveLatest : transaction.latestBlock,
+  );
+  useLiveSignals(
+    (signal) => {
+      if (signal.type === 'block') setLiveLatest((latest) => Math.max(latest, signal.block.number));
+    },
+    tracksConfirmations && confirmations !== null && confirmations < TERMINAL_CONFIRMATIONS
   );
   const status = getTransactionStatus(confirmations);
   const confirmationText = confirmations === null

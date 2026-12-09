@@ -13,10 +13,19 @@
 // Bounded by design: only a small set of route+params keys exist, so we
 // don't need LRU eviction. A periodic janitor purges expired entries to
 // keep the map from leaking memory under unusual key churn.
+//
+// Invalidate clears entries early when the data behind them changed (the
+// live block stream calls it before announcing a block). A generation
+// counter keeps an invalidated answer from coming back: a computation that
+// started before the invalidation still answers its own callers, but its
+// value is never stored, and callers that arrive after the invalidation
+// start a fresh computation (the generation is part of the singleflight key).
 package cache
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +45,8 @@ type TTLCache struct {
 	store      map[string]entry
 	maxEntries int
 	sf         singleflight.Group
+	// gen counts invalidations. Read and written under mu.
+	gen uint64
 }
 
 func New() *TTLCache {
@@ -59,11 +70,12 @@ func NewWithMaxEntries(maxEntries int) *TTLCache {
 // key via singleflight), caches the result with the given TTL, and
 // returns it. If fn returns an error nothing is cached.
 func (c *TTLCache) GetOrCompute(key string, ttl time.Duration, fn func() (interface{}, error)) (interface{}, error) {
-	if v, ok := c.get(key); ok {
+	v, gen, ok := c.getWithGeneration(key)
+	if ok {
 		return v, nil
 	}
-	v, err, _ := c.sf.Do(key, func() (interface{}, error) {
-		return c.computeAndStore(key, ttl, fn)
+	v, err, _ := c.sf.Do(flightKey(gen, key), func() (interface{}, error) {
+		return c.computeAndStore(gen, key, ttl, fn)
 	})
 	return v, err
 }
@@ -80,11 +92,12 @@ func (c *TTLCache) GetOrComputeContext(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if v, ok := c.get(key); ok {
+	v, gen, ok := c.getWithGeneration(key)
+	if ok {
 		return v, nil
 	}
-	result := c.sf.DoChan(key, func() (interface{}, error) {
-		return c.computeAndStore(key, ttl, fn)
+	result := c.sf.DoChan(flightKey(gen, key), func() (interface{}, error) {
+		return c.computeAndStore(gen, key, ttl, fn)
 	})
 	select {
 	case <-ctx.Done():
@@ -94,7 +107,15 @@ func (c *TTLCache) GetOrComputeContext(
 	}
 }
 
+// flightKey scopes a singleflight call to one cache generation, so a caller
+// that arrives after an invalidation never shares a computation that began
+// before it.
+func flightKey(gen uint64, key string) string {
+	return strconv.FormatUint(gen, 10) + "\x00" + key
+}
+
 func (c *TTLCache) computeAndStore(
+	gen uint64,
 	key string,
 	ttl time.Duration,
 	fn func() (interface{}, error),
@@ -110,6 +131,12 @@ func (c *TTLCache) computeAndStore(
 	}
 	now := time.Now()
 	c.mu.Lock()
+	if c.gen != gen {
+		// Invalidated while computing: the value may predate the change, so
+		// it answers this flight's callers but is not stored.
+		c.mu.Unlock()
+		return val, nil
+	}
 	if _, exists := c.store[key]; !exists && c.maxEntries > 0 && len(c.store) >= c.maxEntries {
 		c.evictLocked(now)
 	}
@@ -146,13 +173,52 @@ func (c *TTLCache) evictLocked(now time.Time) {
 }
 
 func (c *TTLCache) get(key string) (interface{}, bool) {
+	v, _, ok := c.getWithGeneration(key)
+	return v, ok
+}
+
+// getWithGeneration returns a fresh entry, or on a miss the generation a new
+// computation for key must be stored under.
+func (c *TTLCache) getWithGeneration(key string) (interface{}, uint64, bool) {
 	c.mu.RLock()
 	e, ok := c.store[key]
+	gen := c.gen
 	c.mu.RUnlock()
 	if !ok || time.Now().After(e.expires) {
-		return nil, false
+		return nil, gen, false
 	}
-	return e.val, true
+	return e.val, gen, true
+}
+
+// Invalidate removes every entry whose key equals one of keys or starts with
+// one of prefixes, and returns how many entries it removed. It also starts a
+// new generation, so computations already in flight (for any key) do not
+// store their values: whatever they read may predate the change that caused
+// the invalidation.
+func (c *TTLCache) Invalidate(keys []string, prefixes []string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen++
+	removed := 0
+	for _, k := range keys {
+		if _, ok := c.store[k]; ok {
+			delete(c.store, k)
+			removed++
+		}
+	}
+	if len(prefixes) == 0 {
+		return removed
+	}
+	for k := range c.store {
+		for _, p := range prefixes {
+			if strings.HasPrefix(k, p) {
+				delete(c.store, k)
+				removed++
+				break
+			}
+		}
+	}
+	return removed
 }
 
 // StartJanitor spawns a goroutine that walks the store every `interval`

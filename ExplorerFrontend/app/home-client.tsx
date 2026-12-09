@@ -9,7 +9,7 @@ import * as React from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import axios from 'axios';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   formatNumberWithCommas,
   formatStaked,
@@ -27,6 +27,7 @@ import {
   type TxResult,
 } from './lib/homeData';
 import config from '../config.js';
+import { useLiveConnected, useLiveSignals } from './lib/live/useLiveBlocks';
 import SearchBar from './components/SearchBar';
 import TransactionAmount from './components/TransactionAmount';
 import { useDisplayCurrency } from './components/useDisplayCurrency';
@@ -667,9 +668,18 @@ function TransactionTable({ txs, status }: { txs: TxResult[] | null; status: Hom
 
 // ── Main Component ───────────────────────────────────────────────────────────
 
+/** The timed refresh. With the live block stream each block refreshes the page, and this slows to a fallback. */
+const HOME_POLL_MS = 30_000;
+const HOME_FALLBACK_POLL_MS = 120_000;
+/** Open home tabs spread their refresh after a block over this window. */
+const HOME_LIVE_JITTER_MS = 300;
+
 export default function HomeClient(): JSX.Element {
   const [data, setData] = React.useState<HomeData>(initialHomeData);
   const generation = React.useRef(0);
+  const queryClient = useQueryClient();
+  const liveConnected = useLiveConnected();
+  const liveRefresh = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Drive the polling via TanStack Query so backgrounded tabs go quiet
   // (every other live page uses this discipline; the previous raw
@@ -695,11 +705,27 @@ export default function HomeClient(): JSX.Element {
       );
       return Date.now();
     },
-    refetchInterval: 30000,
+    refetchInterval: liveConnected ? HOME_FALLBACK_POLL_MS : HOME_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnMount: 'always',
     staleTime: 0,
   });
+
+  // A new block refreshes the page quietly in place, with the same requests as
+  // the timed refresh. The block a stream sends when it connects is usually the
+  // one the page already shows, so only a higher block (or one after a gap)
+  // counts. A hidden tab waits: the query refreshes when the tab returns.
+  useLiveSignals((signal) => {
+    if (signal.type !== 'block' || document.visibilityState !== 'visible') return;
+    const shown = data.blockHeight;
+    if (shown === null && data.status.blockHeight === 'loading') return;
+    if (shown !== null && signal.block.number <= shown && !signal.gap) return;
+    if (liveRefresh.current !== null) return;
+    liveRefresh.current = setTimeout(() => {
+      liveRefresh.current = null;
+      void queryClient.refetchQueries({ queryKey: ['home-poll'], exact: true, type: 'active' });
+    }, Math.random() * HOME_LIVE_JITTER_MS);
+  }, true);
 
   const syncCommitteeQuery = useQuery<SyncCommitteesResponse | null>({
     queryKey: ['home-sync-committee'],
@@ -717,9 +743,9 @@ export default function HomeClient(): JSX.Element {
   return (
     <main className="page-content pt-6 lg:pt-10" aria-labelledby="home-heading">
       <div className="max-w-6xl mx-auto">
-        {/* Entrance stagger runs once on mount; the 30s polling below only
-            swaps row contents inside stable sections, so it never
-            re-triggers the animation. */}
+        {/* Entrance stagger runs once on mount; the refreshes (each block,
+            30s polling without the live stream) only swap row contents
+            inside stable sections, so they never re-trigger the animation. */}
         <div className="stagger-children">
           <div className="text-center mb-7 lg:mb-9">
             <p className="eyebrow mb-3">{SITE_NAME}{BRAND.eyebrowSuffix}</p>
