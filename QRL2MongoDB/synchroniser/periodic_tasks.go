@@ -233,14 +233,31 @@ func StartWalletCountSync(stopCh <-chan struct{}) {
 // Ticks never overlap: the ticker drops ticks while a run is still going.
 const headPollInterval = 2 * time.Second
 
+// headFailureBackoff spaces out head polls while the node keeps failing, so
+// an outage logs (here and in the rpc layer) at the old 30 s rate rather than
+// on every 2 s tick. Only the ticker goroutine touches headRetryAfter.
+const headFailureBackoff = 30 * time.Second
+
+var headRetryAfter time.Time
+
 func processBlockPeriodically() {
 	configs.Logger.Debug("Starting block processing check")
+
+	if time.Now().Before(headRetryAfter) {
+		return
+	}
 
 	// Process the latest block
 	latestBlock, err := rpc.GetLatestBlock()
 	if err != nil {
-		configs.Logger.Error("Failed to get latest block", zap.Error(err))
+		configs.Logger.Error("Failed to get latest block; next head poll in 30 s",
+			zap.Error(err))
+		headRetryAfter = time.Now().Add(headFailureBackoff)
 		return
+	}
+	if !headRetryAfter.IsZero() {
+		configs.Logger.Info("Head poll recovered")
+		headRetryAfter = time.Time{}
 	}
 
 	// Collections and the genesis block are guaranteed by Sync() before this

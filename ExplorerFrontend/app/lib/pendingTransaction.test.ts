@@ -28,7 +28,7 @@ it.each([500, 503, 504, 429])('keeps a failed detail lookup retryable (%s)', asy
   get.mockRejectedValueOnce(httpError(404)).mockRejectedValueOnce(httpError(status));
   const result = await fetchPendingTransactionStatus(hash);
   expect(result.status).toBe('unavailable');
-  expect(pendingStatusPollInterval(result.status)).toBe(2000);
+  expect(pendingStatusPollInterval(result.status)).toBe(5000);
   get
     .mockRejectedValueOnce(httpError(404))
     .mockResolvedValueOnce({ data: { response: { TxHash: hash } } });
