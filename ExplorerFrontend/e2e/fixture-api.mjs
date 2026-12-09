@@ -108,6 +108,8 @@ const pendingHashes = new Map(
   [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].map((id) => [hash(id), id])
 );
 const pendingStates = new Map();
+// Browser reads of the fresh contract calls below, by path. The page server sends no Origin header.
+const freshReads = new Map();
 // Malformed wire text exercises HTML and inline hydration payload escaping.
 const scriptLikeInput =
   '0x</script><script>window.__pendingInjected=true</script><!--"\'\\\n\u2028\u2029';
@@ -239,6 +241,11 @@ createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const path = url.pathname;
   if (liveFixture(request, response, url)) return;
+  if (request.method === 'GET' && path === '/__fixture/fresh-reads') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(Object.fromEntries(freshReads)));
+    return;
+  }
   if (request.method === 'POST' && path.startsWith('/__fixture/pending/')) {
     const fixtureHash = path.slice('/__fixture/pending/'.length);
     const state = url.searchParams.get('status');
@@ -351,6 +358,31 @@ createServer((request, response) => {
           : undefined,
       receiptStatus: reverted ? '0x0' : '0x1',
     };
+  }
+  // Contract calls in the newest block (233635), as the page server reads them right at the block's announcement.
+  // 32: the server read has no rows, the browser's read has the row. 33: browser reads fail. 34: the indexer is
+  // slow, so only the browser's second read has the row. 35: the server read has the row, browser reads have none.
+  const freshCase = [32, 33, 34, 35].find((id) => path === `/tx/${hash(id)}`);
+  if (freshCase) {
+    const fromBrowser = typeof request.headers.origin === 'string';
+    const reads = fromBrowser ? (freshReads.get(path) ?? 0) + 1 : 0;
+    if (fromBrowser) freshReads.set(path, reads);
+    const row = [transfers[1]];
+    const rows = fromBrowser
+      ? freshCase === 32 || (freshCase === 34 && reads >= 2)
+        ? row
+        : []
+      : freshCase === 35
+        ? row
+        : [];
+    data = {
+      ...data,
+      response: { ...data.response, TxHash: path.slice('/tx/'.length) },
+      latestBlock: 233635,
+      input: transferSelector + 'c'.repeat(128) + 'a'.padStart(128, '0'),
+      tokenTransfers: rows,
+    };
+    if (fromBrowser && freshCase === 33) statusCode = 500;
   }
   if (path.startsWith('/block/')) data = { block: { result: blocks[0] } };
   if (path.startsWith('/qns/reverse/')) {

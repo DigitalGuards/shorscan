@@ -94,6 +94,81 @@ test('a pending page opens the confirmed transaction as its block arrives', asyn
   expect(log.log).toHaveLength(1);
 });
 
+// The indexer announces a block before it writes the block's token rows, so a page opened by the announcement can
+// load without them. The fixture's transactions sit in block 233635; the API's latest block starts there too.
+async function freshReads(request: APIRequestContext, id: number): Promise<number> {
+  const response = await request.get(`${API}/__fixture/fresh-reads`);
+  const reads = (await response.json()) as Record<string, number>;
+  return reads[`/tx/${hash(id)}`] ?? 0;
+}
+
+const transactionDetails = (page: Page) =>
+  page.getByRole('heading', { name: 'Transaction Details', exact: true });
+const tokenRow = (page: Page) => page.getByRole('heading', { name: 'Token Transfer', exact: true });
+
+test('a contract call in the newest block reads its token rows again', async ({ page, request }) => {
+  await live(request, 'mode=off&reset=1&head=233635');
+  const before = await freshReads(request, 32);
+  await page.goto(`/tx/${hash(32)}`);
+  await expect(transactionDetails(page)).toBeVisible();
+  await expect(tokenRow(page)).toHaveCount(0);
+  await expect(tokenRow(page)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Demo token').first()).toBeVisible();
+  // Rows found: no further reads, however long the page stays open.
+  await page.waitForTimeout(4_000);
+  expect((await freshReads(request, 32)) - before).toBe(1);
+});
+
+test('a slow indexer: the next block brings the token row', async ({ page, request }) => {
+  await live(request, 'mode=open&reset=1&head=233635');
+  const before = await freshReads(request, 34);
+  await page.goto(`/tx/${hash(34)}`);
+  await expect(transactionDetails(page)).toBeVisible();
+  await streamsOpen(request, 1);
+  await expect
+    .poll(async () => (await freshReads(request, 34)) - before, { timeout: 10_000 })
+    .toBe(1);
+  await expect(tokenRow(page)).toHaveCount(0);
+
+  await pushBlock(request, 233636);
+  await expect(tokenRow(page)).toBeVisible({ timeout: 5_000 });
+  await page.waitForTimeout(4_000);
+  expect((await freshReads(request, 34)) - before).toBe(2);
+});
+
+test('failed reads keep the confirmed page as it loaded', async ({ page, request }) => {
+  await live(request, 'mode=open&reset=1&head=233635');
+  const before = await freshReads(request, 33);
+  await page.goto(`/tx/${hash(33)}`);
+  await expect(transactionDetails(page)).toBeVisible();
+  await streamsOpen(request, 1);
+  await expect
+    .poll(async () => (await freshReads(request, 33)) - before, { timeout: 10_000 })
+    .toBe(1);
+
+  await pushBlock(request, 233636);
+  await expect
+    .poll(async () => (await freshReads(request, 33)) - before, { timeout: 5_000 })
+    .toBe(2);
+  await page.waitForTimeout(4_000);
+  await expect(transactionDetails(page)).toBeVisible();
+  await expect(tokenRow(page)).toHaveCount(0);
+  expect((await freshReads(request, 33)) - before).toBe(2);
+});
+
+test('an answer with fewer token rows leaves the rows shown', async ({ page, request }) => {
+  await live(request, 'mode=off&reset=1&head=233635');
+  const before = await freshReads(request, 35);
+  await page.goto(`/tx/${hash(35)}`);
+  await expect(tokenRow(page)).toBeVisible();
+  await expect
+    .poll(async () => (await freshReads(request, 35)) - before, { timeout: 10_000 })
+    .toBe(1);
+  await page.waitForTimeout(1_000);
+  await expect(tokenRow(page)).toBeVisible();
+  await expect(page.getByText('Demo token').first()).toBeVisible();
+});
+
 test('the waiting view checks at once when a block arrives', async ({ page, request }) => {
   await pendingState(request, 31, 'dropped');
   await live(request, 'mode=open&reset=1');
