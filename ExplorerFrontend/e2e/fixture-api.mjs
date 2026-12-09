@@ -359,19 +359,30 @@ createServer((request, response) => {
       receiptStatus: reverted ? '0x0' : '0x1',
     };
   }
-  // A contract call in the newest block whose token rows the indexer writes just after the page server reads it.
-  // The browser's one re-read finds the row (32) or fails (33).
-  if (path === `/tx/${hash(32)}` || path === `/tx/${hash(33)}`) {
+  // Contract calls in the newest block (233635), as the page server reads them right at the block's announcement.
+  // 32: the server read has no rows, the browser's read has the row. 33: browser reads fail. 34: the indexer is
+  // slow, so only the browser's second read has the row. 35: the server read has the row, browser reads have none.
+  const freshCase = [32, 33, 34, 35].find((id) => path === `/tx/${hash(id)}`);
+  if (freshCase) {
     const fromBrowser = typeof request.headers.origin === 'string';
-    if (fromBrowser) freshReads.set(path, (freshReads.get(path) ?? 0) + 1);
+    const reads = fromBrowser ? (freshReads.get(path) ?? 0) + 1 : 0;
+    if (fromBrowser) freshReads.set(path, reads);
+    const row = [transfers[1]];
+    const rows = fromBrowser
+      ? freshCase === 32 || (freshCase === 34 && reads >= 2)
+        ? row
+        : []
+      : freshCase === 35
+        ? row
+        : [];
     data = {
       ...data,
       response: { ...data.response, TxHash: path.slice('/tx/'.length) },
       latestBlock: 233635,
       input: transferSelector + 'c'.repeat(128) + 'a'.padStart(128, '0'),
-      tokenTransfers: fromBrowser ? [transfers[1]] : [],
+      tokenTransfers: rows,
     };
-    if (fromBrowser && path === `/tx/${hash(33)}`) statusCode = 500;
+    if (fromBrowser && freshCase === 33) statusCode = 500;
   }
   if (path.startsWith('/block/')) data = { block: { result: blocks[0] } };
   if (path.startsWith('/qns/reverse/')) {

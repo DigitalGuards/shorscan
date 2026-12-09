@@ -13,7 +13,12 @@ import {
   getTransactionStatus,
 } from '@/app/types';
 import { isRecord } from '../../lib/guards';
-import { FRESH_TRANSACTION_REFRESH_MS, refreshesOnceWhenFresh } from '../../lib/freshTransaction';
+import {
+  FRESH_TRANSACTION_REFRESH_MS,
+  type LateRows,
+  keepLongerRows,
+  refreshesOnceWhenFresh,
+} from '../../lib/freshTransaction';
 import { parseTokenTransfers } from '../../lib/tokenTransferRows';
 import {
   formatAmount,
@@ -107,38 +112,61 @@ interface TransactionViewProps {
   transaction: TransactionDetails;
 }
 
+async function readTokenTransfers(hash: string, signal: AbortSignal): Promise<TokenTransferInfo[] | undefined> {
+  try {
+    const response = await fetch(`${config.handlerUrl}/tx/${hash}`, { cache: 'no-store', signal });
+    if (!response.ok) return undefined;
+    const payload: unknown = await response.json();
+    return isRecord(payload) ? parseTokenTransfers(payload.tokenTransfers) : undefined;
+  } catch {
+    // Aborted, unreachable or unreadable: the page keeps what it shows.
+    return undefined;
+  }
+}
+
 /**
- * Reads the token rows of a fresh contract call once more, FRESH_TRANSACTION_REFRESH_MS after the page opens (see
- * refreshesOnceWhenFresh). `refresh` comes from the server-rendered page, so live confirmations neither start nor
- * stop it. A failed read leaves the rows of the page load in place.
+ * Reads the token rows of a fresh contract call again (see refreshesOnceWhenFresh): once
+ * FRESH_TRANSACTION_REFRESH_MS after the page opens, and once when the next block is indexed if no read has
+ * added rows by then, since the indexer finishes a block's token rows before it stores the next block. `fresh`
+ * comes from the server-rendered page. A read only adds rows (keepLongerRows), and a failed read changes nothing.
  */
-function useLateTokenTransfers(hash: string, refresh: boolean): TokenTransferInfo[] | undefined {
-  const [late, setLate] = useState<{ hash: string; rows: TokenTransferInfo[] } | null>(null);
+function useLateTokenTransfers(
+  hash: string,
+  fresh: boolean,
+  loadedRows: number,
+  nextBlockIndexed: boolean
+): TokenTransferInfo[] | undefined {
+  const [late, setLate] = useState<LateRows<TokenTransferInfo> | null>(null);
+  const added = late?.hash === hash;
+  const readSoon = fresh && !added;
+  const readOnNextBlock = fresh && nextBlockIndexed && !added;
+
   useEffect(() => {
-    if (!refresh) return;
+    if (!readSoon) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await fetch(`${config.handlerUrl}/tx/${hash}`, {
-            cache: 'no-store',
-            signal: controller.signal,
-          });
-          if (!response.ok) return;
-          const payload: unknown = await response.json();
-          const rows = isRecord(payload) ? parseTokenTransfers(payload.tokenTransfers) : undefined;
-          if (rows) setLate({ hash, rows });
-        } catch {
-          // Aborted, unreachable or unreadable: the page keeps what it loaded with.
-        }
-      })();
+      void readTokenTransfers(hash, controller.signal).then((rows) => {
+        if (rows) setLate(keepLongerRows(hash, loadedRows, rows));
+      });
     }, FRESH_TRANSACTION_REFRESH_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [hash, refresh]);
-  return late?.hash === hash ? late.rows : undefined;
+  }, [hash, readSoon, loadedRows]);
+
+  useEffect(() => {
+    if (!readOnNextBlock) return;
+    const controller = new AbortController();
+    void readTokenTransfers(hash, controller.signal).then((rows) => {
+      if (rows) setLate(keepLongerRows(hash, loadedRows, rows));
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [hash, readOnNextBlock, loadedRows]);
+
+  return added ? late.rows : undefined;
 }
 
 export default function TransactionView({ transaction }: TransactionViewProps): JSX.Element {
@@ -155,15 +183,6 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
   const ssrConfirmations = getConfirmations(transaction.blockNumber, transaction.latestBlock);
   const tracksConfirmations =
     ssrConfirmations !== null && ssrConfirmations < TERMINAL_CONFIRMATIONS;
-
-  const lateTokenTransfers = useLateTokenTransfers(
-    transaction.hash,
-    refreshesOnceWhenFresh(ssrConfirmations, transaction.input)
-  );
-  const allTokenTransfers = lateTokenTransfers ?? transaction.tokenTransfers ?? [];
-  const tokenTransfers = allTokenTransfers.filter(transfer =>
-    !preferences.hideZeroTokenTransfers || !isZeroTokenTransfer(transfer));
-  const hiddenTransfers = allTokenTransfers.length - tokenTransfers.length;
 
   const liveConnected = useLiveConnected();
   const [liveLatest, setLiveLatest] = useState(0);
@@ -201,6 +220,18 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
     transaction.blockNumber,
     effectiveLatest > 0 ? effectiveLatest : transaction.latestBlock,
   );
+
+  const lateTokenTransfers = useLateTokenTransfers(
+    transaction.hash,
+    refreshesOnceWhenFresh(ssrConfirmations, transaction.input),
+    transaction.tokenTransfers?.length ?? 0,
+    confirmations !== null && confirmations >= 2
+  );
+  const allTokenTransfers = lateTokenTransfers ?? transaction.tokenTransfers ?? [];
+  const tokenTransfers = allTokenTransfers.filter(transfer =>
+    !preferences.hideZeroTokenTransfers || !isZeroTokenTransfer(transfer));
+  const hiddenTransfers = allTokenTransfers.length - tokenTransfers.length;
+
   useLiveSignals(
     (signal) => {
       if (signal.type === 'block') setLiveLatest((latest) => Math.max(latest, signal.block.number));

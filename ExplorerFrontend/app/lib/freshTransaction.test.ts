@@ -1,4 +1,4 @@
-import { refreshesOnceWhenFresh } from './freshTransaction';
+import { keepLongerRows, refreshesOnceWhenFresh } from './freshTransaction';
 
 describe('refreshesOnceWhenFresh', () => {
   it('refreshes a contract call or deployment in the newest block', () => {
@@ -20,5 +20,25 @@ describe('refreshesOnceWhenFresh', () => {
     expect(refreshesOnceWhenFresh(1, undefined)).toBe(false);
     expect(refreshesOnceWhenFresh(1, 'a9059cbb')).toBe(false);
     expect(refreshesOnceWhenFresh(1, '0xzz')).toBe(false);
+  });
+});
+
+describe('keepLongerRows', () => {
+  it('takes an answer with more rows than the page load', () => {
+    expect(keepLongerRows('0xa', 0, ['row'])(null)).toEqual({ hash: '0xa', rows: ['row'] });
+    expect(keepLongerRows('0xa', 1, ['row', 'row2'])(null)).toEqual({ hash: '0xa', rows: ['row', 'row2'] });
+  });
+
+  it('keeps the rows shown when the answer has no more of them', () => {
+    expect(keepLongerRows<string>('0xa', 1, [])(null)).toBeNull();
+    expect(keepLongerRows('0xa', 1, ['other'])(null)).toBeNull();
+    const shown = { hash: '0xa', rows: ['row', 'row2'] };
+    expect(keepLongerRows('0xa', 0, ['row'])(shown)).toBe(shown);
+    expect(keepLongerRows<string>('0xa', 0, [])(shown)).toBe(shown);
+  });
+
+  it('compares with the page load when the earlier answer belongs to another transaction', () => {
+    const other = { hash: '0xb', rows: ['row', 'row2', 'row3'] };
+    expect(keepLongerRows('0xa', 0, ['row'])(other)).toEqual({ hash: '0xa', rows: ['row'] });
   });
 });
