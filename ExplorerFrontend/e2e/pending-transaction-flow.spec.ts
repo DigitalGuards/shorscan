@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-const hash = (id: number) => `0x${id.toString(16).padStart(64, '0')}`;
+const hash = (id: number) => `0x${id.toString(16).padStart(128, '0')}`;
 const sender = `Q${'a'.repeat(128)}`;
 const recipient = `Q${'b'.repeat(128)}`;
 const pageErrors = new WeakMap<Page, string[]>();
