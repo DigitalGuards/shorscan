@@ -108,6 +108,8 @@ const pendingHashes = new Map(
   [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].map((id) => [hash(id), id])
 );
 const pendingStates = new Map();
+// Browser reads of the fresh contract calls below, by path. The page server sends no Origin header.
+const freshReads = new Map();
 // Malformed wire text exercises HTML and inline hydration payload escaping.
 const scriptLikeInput =
   '0x</script><script>window.__pendingInjected=true</script><!--"\'\\\n\u2028\u2029';
@@ -239,6 +241,11 @@ createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const path = url.pathname;
   if (liveFixture(request, response, url)) return;
+  if (request.method === 'GET' && path === '/__fixture/fresh-reads') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(Object.fromEntries(freshReads)));
+    return;
+  }
   if (request.method === 'POST' && path.startsWith('/__fixture/pending/')) {
     const fixtureHash = path.slice('/__fixture/pending/'.length);
     const state = url.searchParams.get('status');
@@ -351,6 +358,20 @@ createServer((request, response) => {
           : undefined,
       receiptStatus: reverted ? '0x0' : '0x1',
     };
+  }
+  // A contract call in the newest block whose token rows the indexer writes just after the page server reads it.
+  // The browser's one re-read finds the row (32) or fails (33).
+  if (path === `/tx/${hash(32)}` || path === `/tx/${hash(33)}`) {
+    const fromBrowser = typeof request.headers.origin === 'string';
+    if (fromBrowser) freshReads.set(path, (freshReads.get(path) ?? 0) + 1);
+    data = {
+      ...data,
+      response: { ...data.response, TxHash: path.slice('/tx/'.length) },
+      latestBlock: 233635,
+      input: transferSelector + 'c'.repeat(128) + 'a'.padStart(128, '0'),
+      tokenTransfers: fromBrowser ? [transfers[1]] : [],
+    };
+    if (fromBrowser && path === `/tx/${hash(33)}`) statusCode = 500;
   }
   if (path.startsWith('/block/')) data = { block: { result: blocks[0] } };
   if (path.startsWith('/qns/reverse/')) {

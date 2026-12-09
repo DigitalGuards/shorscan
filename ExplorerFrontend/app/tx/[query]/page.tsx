@@ -8,13 +8,13 @@ import type {
   AccessListEntry,
   ContractMeta,
   InternalTx,
-  TokenTransferInfo,
   TransactionDetails,
   TxLog,
 } from '@/app/types';
 import { isArray, isRecord } from '@/app/lib/guards';
 import { sharedMetadata } from '@/app/lib/seo/metaData';
 import { isQnsNodeHash, isTxHash } from '@/app/lib/helpers';
+import { parseTokenTransfers } from '@/app/lib/tokenTransferRows';
 import config from '../../../config';
 
 interface PageProps {
@@ -117,27 +117,6 @@ function parseContractCreated(value: unknown): TransactionDetails['contractCreat
     decimals: typeof value.decimals === 'number' ? value.decimals : 0,
     tokenStandard: typeof value.tokenStandard === 'string' ? value.tokenStandard : undefined,
   };
-}
-
-function parseTokenTransfers(value: unknown): TokenTransferInfo[] | undefined {
-  if (!isArray(value)) return undefined;
-  const rows: TokenTransferInfo[] = [];
-  for (const item of value) {
-    if (!isRecord(item)) continue;
-    rows.push({
-      contractAddress: stringField(item, 'contractAddress'),
-      from: stringField(item, 'from'),
-      to: stringField(item, 'to'),
-      amount: stringField(item, 'amount'),
-      tokenName: stringField(item, 'tokenName'),
-      tokenSymbol: stringField(item, 'tokenSymbol'),
-      tokenDecimals: typeof item.tokenDecimals === 'number' ? item.tokenDecimals : 0,
-      tokenStandard: typeof item.tokenStandard === 'string' ? item.tokenStandard : undefined,
-      tokenID: typeof item.tokenID === 'string' ? item.tokenID : undefined,
-      logIndex: typeof item.logIndex === 'string' ? item.logIndex : undefined,
-    });
-  }
-  return rows;
 }
 
 function parseTxLogs(value: unknown): TxLog[] | undefined {

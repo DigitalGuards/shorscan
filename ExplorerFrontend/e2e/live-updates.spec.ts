@@ -94,6 +94,44 @@ test('a pending page opens the confirmed transaction as its block arrives', asyn
   expect(log.log).toHaveLength(1);
 });
 
+// The indexer announces a block before it writes the block's token rows, so a page opened by the announcement can
+// load without them. The fixture's page-server read has no rows; the browser's read has the row or fails.
+async function freshReads(request: APIRequestContext, id: number): Promise<number> {
+  const response = await request.get(`${API}/__fixture/fresh-reads`);
+  const reads = (await response.json()) as Record<string, number>;
+  return reads[`/tx/${hash(id)}`] ?? 0;
+}
+
+test('a contract call in the newest block reads its token rows once more', async ({
+  page,
+  request,
+}) => {
+  const before = await freshReads(request, 32);
+  await page.goto(`/tx/${hash(32)}`);
+  await expect(page.getByRole('heading', { name: 'Transaction Details', exact: true })).toBeVisible();
+  const tokenRow = page.getByRole('heading', { name: 'Token Transfer', exact: true });
+  await expect(tokenRow).toHaveCount(0);
+  await expect(tokenRow).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Demo token').first()).toBeVisible();
+  // Once only, however long the page stays open.
+  await page.waitForTimeout(4_000);
+  expect((await freshReads(request, 32)) - before).toBe(1);
+});
+
+test('a failed second read keeps the confirmed page as it loaded', async ({ page, request }) => {
+  const before = await freshReads(request, 33);
+  await page.goto(`/tx/${hash(33)}`);
+  const details = page.getByRole('heading', { name: 'Transaction Details', exact: true });
+  await expect(details).toBeVisible();
+  await expect
+    .poll(async () => (await freshReads(request, 33)) - before, { timeout: 10_000 })
+    .toBe(1);
+  await page.waitForTimeout(4_000);
+  await expect(details).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Token Transfer', exact: true })).toHaveCount(0);
+  expect((await freshReads(request, 33)) - before).toBe(1);
+});
+
 test('the waiting view checks at once when a block arrives', async ({ page, request }) => {
   await pendingState(request, 31, 'dropped');
   await live(request, 'mode=open&reset=1');

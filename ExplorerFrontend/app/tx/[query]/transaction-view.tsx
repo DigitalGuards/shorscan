@@ -1,13 +1,20 @@
 'use client';
 import InterfaceText from '../../components/InterfaceText';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
-import { type TransactionDetails, getConfirmations, getTransactionStatus } from '@/app/types';
+import {
+  type TokenTransferInfo,
+  type TransactionDetails,
+  getConfirmations,
+  getTransactionStatus,
+} from '@/app/types';
 import { isRecord } from '../../lib/guards';
+import { FRESH_TRANSACTION_REFRESH_MS, refreshesOnceWhenFresh } from '../../lib/freshTransaction';
+import { parseTokenTransfers } from '../../lib/tokenTransferRows';
 import {
   formatAmount,
   formatBigGas,
@@ -100,13 +107,44 @@ interface TransactionViewProps {
   transaction: TransactionDetails;
 }
 
+/**
+ * Reads the token rows of a fresh contract call once more, FRESH_TRANSACTION_REFRESH_MS after the page opens (see
+ * refreshesOnceWhenFresh). `refresh` comes from the server-rendered page, so live confirmations neither start nor
+ * stop it. A failed read leaves the rows of the page load in place.
+ */
+function useLateTokenTransfers(hash: string, refresh: boolean): TokenTransferInfo[] | undefined {
+  const [late, setLate] = useState<{ hash: string; rows: TokenTransferInfo[] } | null>(null);
+  useEffect(() => {
+    if (!refresh) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await fetch(`${config.handlerUrl}/tx/${hash}`, {
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          if (!response.ok) return;
+          const payload: unknown = await response.json();
+          const rows = isRecord(payload) ? parseTokenTransfers(payload.tokenTransfers) : undefined;
+          if (rows) setLate({ hash, rows });
+        } catch {
+          // Aborted, unreachable or unreadable: the page keeps what it loaded with.
+        }
+      })();
+    }, FRESH_TRANSACTION_REFRESH_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [hash, refresh]);
+  return late?.hash === hash ? late.rows : undefined;
+}
+
 export default function TransactionView({ transaction }: TransactionViewProps): JSX.Element {
   const isMobile = useIsMobile();
   const fiat = useDisplayCurrency();
   const { preferences, updatePreferences } = usePreferences();
-  const tokenTransfers = (transaction.tokenTransfers || []).filter(transfer =>
-    !preferences.hideZeroTokenTransfers || !isZeroTokenTransfer(transfer));
-  const hiddenTransfers = (transaction.tokenTransfers?.length || 0) - tokenTransfers.length;
 
   // The confirmation count ticks up live until the terminal-confirmations
   // threshold, which bounds the load of long-lived tabs. Each block on the
@@ -117,6 +155,16 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
   const ssrConfirmations = getConfirmations(transaction.blockNumber, transaction.latestBlock);
   const tracksConfirmations =
     ssrConfirmations !== null && ssrConfirmations < TERMINAL_CONFIRMATIONS;
+
+  const lateTokenTransfers = useLateTokenTransfers(
+    transaction.hash,
+    refreshesOnceWhenFresh(ssrConfirmations, transaction.input)
+  );
+  const allTokenTransfers = lateTokenTransfers ?? transaction.tokenTransfers ?? [];
+  const tokenTransfers = allTokenTransfers.filter(transfer =>
+    !preferences.hideZeroTokenTransfers || !isZeroTokenTransfer(transfer));
+  const hiddenTransfers = allTokenTransfers.length - tokenTransfers.length;
+
   const liveConnected = useLiveConnected();
   const [liveLatest, setLiveLatest] = useState(0);
   const latestBlockQuery = useQuery<{ blockNumber: number; qrlUsdPrice?: number }>({

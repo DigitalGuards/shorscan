@@ -141,6 +141,7 @@ The frontend uses a single `.env` file for all environment variables.
 - Pages follow the API's live block stream (`GET /live`, Server-Sent Events) through `app/lib/live/`:
   - The pending transaction page and the waiting view check the transaction on each new block, and open the confirmed transaction as soon as a block lists it.
   - The transaction page counts its confirmations up from the blocks, until 24.
+  - The indexer announces a block just before it writes the block's token transfers, so the page of a contract call in the newest block reads its token transfers once more, 3 seconds after it opens. A failed read leaves the page as it loaded.
   - The home page refreshes quietly in place on each new block.
 - One stream per browser: the visible tab that holds a Web Lock opens the EventSource and passes the events to the other tabs over a BroadcastChannel. A hidden tab gives the stream up after 15 seconds. Without these browser features, or when the browser refuses the lock, every tab opens its own.
 - A stream the server refused is tried again after about 5 seconds, doubling up to about 60 seconds. A dropped one is reconnected by the browser, which replays the missed blocks.
