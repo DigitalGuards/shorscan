@@ -111,6 +111,11 @@ export async function fetchPendingTransactionStatus(hash: string): Promise<Pendi
   }
 }
 
+/**
+ * How often the pending page asks for its transaction's status. The syncer
+ * notices a new block within 2 s, so a 2 s poll turns the page confirmed
+ * within about 4 s of the block. Stops once the transaction is mined or dropped.
+ */
 export function pendingStatusPollInterval(status?: PendingStatus): number | false {
-  return status === 'mined' || status === 'dropped' ? false : 5000;
+  return status === 'mined' || status === 'dropped' ? false : 2000;
 }
