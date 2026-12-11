@@ -163,7 +163,7 @@ func UserRoute(router *gin.Engine) {
 
 	// Contract AI explainer (POST /contract/explain/:address). Hard gate:
 	// only verified contracts are analysed. Returns 503 when the
-	// Anthropic key isn't configured. Per-IP rate-limited (10/min).
+	// model provider key isn't configured. Per-IP rate-limited (10/min).
 	RegisterContractExplainRoute(router)
 	RegisterQNSRoutes(router)
 

@@ -166,7 +166,7 @@ func RequestHandler() {
 	// are open to every origin (`Access-Control-Allow-Origin: *`), which
 	// is what makes the "free public API, no key" promise real for
 	// browser-based dApps. POST endpoints stay scoped to the explorer's
-	// own origins: /contract/explain is Anthropic-billed and
+	// own origins: /contract/explain is provider-billed and
 	// /contract/verify + /contract/call are abuse-sensitive, so a
 	// third-party page must never be able to fire them under each
 	// visitor's IP. Operators can extend the POST allowlist via the

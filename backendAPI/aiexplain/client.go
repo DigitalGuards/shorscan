@@ -10,34 +10,32 @@ import (
 	"time"
 )
 
-// anthropicEndpoint is the Messages API endpoint. Pinned by the SDK
-// version contract, Anthropic guarantees stability per `anthropic-version`
-// header below, so we don't have to follow API churn.
-const anthropicEndpoint = "https://api.anthropic.com/v1/messages"
+// openAIEndpoint is the Chat Completions endpoint. It is a stable,
+// versionless API surface; the request below uses only long-standing fields.
+const openAIEndpoint = "https://api.openai.com/v1/chat/completions"
 
-// anthropicVersion is the dated stable API version contract. Anthropic
-// keeps old versions live; bump this header only when intentionally
-// adopting new fields.
-const anthropicVersion = "2023-06-01"
+// defaultModel is a small, fast model: contract explanation reads
+// well-structured source code, so reasoning depth is rarely the bottleneck.
+const defaultModel = "gpt-5.4-mini"
 
-// defaultModel is the Claude Haiku 4.5 model id. Haiku is the right tier
-// for contract explanation: fast, cheap, and the input is well-structured
-// source code so reasoning depth is rarely the bottleneck.
-const defaultModel = "claude-haiku-4-5"
+// defaultReasoningEffort keeps the hidden reasoning short. max_completion_tokens
+// counts reasoning tokens too, so a low effort leaves the budget for the answer.
+const defaultReasoningEffort = "low"
 
-// Client wraps the Anthropic Messages API for the contract-explanation
-// flow. The apiKey + httpClient are immutable after construction so this
-// type is safe for concurrent use.
+// Client wraps the OpenAI Chat Completions API for the contract-explanation
+// flow. The fields are immutable after construction so this type is safe for
+// concurrent use.
 type Client struct {
 	apiKey     string
 	model      string
 	maxTokens  int
+	endpoint   string
 	httpClient *http.Client
 }
 
 // NewClient builds a Client. apiKey is required; pass empty model to use
-// the default. The HTTP client uses a tight per-call timeout, Anthropic
-// is usually under 5s for Haiku but a slow run shouldn't tie up the gin
+// the default. The HTTP client uses a tight per-call timeout: a small model
+// usually answers within seconds, and a slow run shouldn't tie up the gin
 // goroutine for minutes.
 func NewClient(apiKey, model string, maxTokens int) *Client {
 	if model == "" {
@@ -50,63 +48,68 @@ func NewClient(apiKey, model string, maxTokens int) *Client {
 		apiKey:     apiKey,
 		model:      model,
 		maxTokens:  maxTokens,
+		endpoint:   openAIEndpoint,
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
-// Generate issues a single Messages.create call and returns the text of
-// the first content block. ctx governs the full lifecycle: cancel it from
-// the caller side to abort.
+// Generate issues a single chat completion and returns the text of the first
+// choice and the model that produced it. ctx governs the full lifecycle:
+// cancel it from the caller side to abort.
 //
-// We don't stream, the response is short enough that buffering is fine
-// and avoids the SSE plumbing overhead.
+// We don't stream: the response is short enough that buffering is fine.
 func (c *Client) Generate(ctx context.Context, system, user string) (string, string, error) {
-	body, err := json.Marshal(anthropicRequest{
-		Model:     c.model,
-		MaxTokens: c.maxTokens,
-		System:    system,
-		Messages:  []anthropicMessage{{Role: "user", Content: user}},
+	body, err := json.Marshal(openAIRequest{
+		Model:               c.model,
+		MaxCompletionTokens: c.maxTokens,
+		ReasoningEffort:     defaultReasoningEffort,
+		Messages: []openAIMessage{
+			{Role: "system", Content: system},
+			{Role: "user", Content: user},
+		},
 	})
 	if err != nil {
 		return "", "", fmt.Errorf("marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, anthropicEndpoint, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return "", "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-api-key", c.apiKey)
-	req.Header.Set("anthropic-version", anthropicVersion)
+	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", "", fmt.Errorf("anthropic HTTP: %w", err)
+		return "", "", fmt.Errorf("openai HTTP: %w", err)
 	}
 	defer resp.Body.Close()
 
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", "", fmt.Errorf("anthropic body: %w", err)
+		return "", "", fmt.Errorf("openai body: %w", err)
 	}
 
-	var parsed anthropicResponse
+	var parsed openAIResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "", "", fmt.Errorf("anthropic decode: %w (status %d, body %q)", err, resp.StatusCode, truncate(string(raw), 200))
+		return "", "", fmt.Errorf("openai decode: %w (status %d, body %q)", err, resp.StatusCode, truncate(string(raw), 200))
 	}
 	if parsed.Error != nil {
-		return "", "", fmt.Errorf("anthropic %s: %s", parsed.Error.Type, parsed.Error.Message)
+		return "", "", fmt.Errorf("openai %s: %s", parsed.Error.Type, parsed.Error.Message)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("anthropic HTTP %d: %s", resp.StatusCode, truncate(string(raw), 200))
+		return "", "", fmt.Errorf("openai HTTP %d: %s", resp.StatusCode, truncate(string(raw), 200))
 	}
 
-	for _, block := range parsed.Content {
-		if block.Type == "text" && block.Text != "" {
-			return block.Text, parsed.Model, nil
+	for _, choice := range parsed.Choices {
+		if choice.Message.Content != "" {
+			return choice.Message.Content, parsed.Model, nil
+		}
+		if choice.FinishReason == "length" {
+			return "", parsed.Model, fmt.Errorf("openai ran out of tokens before answering")
 		}
 	}
-	return "", parsed.Model, fmt.Errorf("anthropic returned no text content")
+	return "", parsed.Model, fmt.Errorf("openai returned no text content")
 }
 
 // truncate caps the displayed length of a log message safely against

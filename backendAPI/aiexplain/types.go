@@ -2,7 +2,7 @@ package aiexplain
 
 // ExplainResponse is the body returned by POST /contract/explain/:address.
 // Cached=true means the body came straight from MongoDB without re-calling
-// the Anthropic API; useful for the frontend to surface a "regenerate"
+// the model provider; useful for the frontend to surface a "regenerate"
 // affordance.
 type ExplainResponse struct {
 	Address     string `json:"address"`
@@ -12,35 +12,35 @@ type ExplainResponse struct {
 	Cached      bool   `json:"cached"`
 }
 
-// Anthropic Messages API request shape. We only need a tiny slice of the
-// surface: model, max_tokens, system, single user message.
-type anthropicRequest struct {
-	Model     string             `json:"model"`
-	MaxTokens int                `json:"max_tokens"`
-	System    string             `json:"system,omitempty"`
-	Messages  []anthropicMessage `json:"messages"`
+// OpenAI Chat Completions request shape. We only need a tiny slice of the
+// surface: model, token cap, reasoning effort, a system and a user message.
+type openAIRequest struct {
+	Model               string          `json:"model"`
+	MaxCompletionTokens int             `json:"max_completion_tokens"`
+	ReasoningEffort     string          `json:"reasoning_effort,omitempty"`
+	Messages            []openAIMessage `json:"messages"`
 }
 
-type anthropicMessage struct {
+type openAIMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
-// Anthropic Messages API response, minimal projection. We only ever read
-// the first text block; if Anthropic changes shape, the unmarshalling will
-// just produce an empty Content string and the caller surfaces an error.
-type anthropicResponse struct {
-	Content []anthropicContent `json:"content"`
-	Model   string             `json:"model"`
-	Error   *anthropicError    `json:"error,omitempty"`
+// OpenAI Chat Completions response, minimal projection. We only read the
+// first choice's text; an unexpected shape produces empty content and the
+// caller surfaces an error.
+type openAIResponse struct {
+	Choices []openAIChoice `json:"choices"`
+	Model   string         `json:"model"`
+	Error   *openAIError   `json:"error,omitempty"`
 }
 
-type anthropicContent struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+type openAIChoice struct {
+	Message      openAIMessage `json:"message"`
+	FinishReason string        `json:"finish_reason"`
 }
 
-type anthropicError struct {
+type openAIError struct {
 	Type    string `json:"type"`
 	Message string `json:"message"`
 }

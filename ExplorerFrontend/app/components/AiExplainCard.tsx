@@ -40,7 +40,7 @@ function isExplainResponse(value: unknown): value is ExplainResponse {
 /**
  * On-demand AI explainer for verified contracts. Posts to
  * /contract/explain/:address and renders the returned Markdown. The first
- * click on a fresh contract spends real Anthropic credit; subsequent reads
+ * click on a fresh contract spends real model-provider credit; subsequent reads
  * hit the MongoDB cache for free until someone clicks "Regenerate".
  *
  * Hard render gate: this component bails to a stub if the contract isn't
@@ -195,7 +195,7 @@ function AiExplainCardRecord({ contractData }: AiExplainCardProps): JSX.Element 
           <div className="text-xs text-text-secondary mt-0.5">
             {explanation
               ? `Generated ${formatStamp(generatedAt)}${cached ? ' (cached)' : ''}${model ? ` · ${model}` : ''}`
-              : 'Have Claude summarise what this verified contract does. Costs a one-time generate per contract.'}
+              : 'Get an AI summary of what this verified contract does. Costs a one-time generate per contract.'}
           </div>
         </div>
         <div className="flex gap-2">
