@@ -12,8 +12,8 @@ import (
 // Env-driven config. The verifier package uses the same idiom so handler
 // init reads naturally.
 //
-//	EXPERT_ANALIST_CLAUDE_HAIKU  Anthropic API key. Required.
-//	AI_EXPLAIN_MODEL             override model id (default claude-haiku-4-5).
+//	AI_EXPLAIN_OPENAI_API_KEY    OpenAI API key. Required.
+//	AI_EXPLAIN_MODEL             override model id (default gpt-5.4-mini).
 //	AI_EXPLAIN_MAX_TOKENS        cap on response tokens (default 1500).
 //	AI_EXPLAIN_SOURCE_MAX_BYTES  truncate source before sending (default 32 KiB).
 //	AI_EXPLAIN_DAILY_PROVIDER_CALL_LIMIT  shared UTC-day provider-call cap (default 100).
@@ -22,7 +22,7 @@ import (
 // is invalid. The rest of the backend boots regardless, routes/explain returns
 // 503 when Default() is nil.
 const (
-	envAPIKey                     = "EXPERT_ANALIST_CLAUDE_HAIKU"
+	envAPIKey                     = "AI_EXPLAIN_OPENAI_API_KEY"
 	envModel                      = "AI_EXPLAIN_MODEL"
 	envMaxTokens                  = "AI_EXPLAIN_MAX_TOKENS"
 	envSourceMaxBytes             = "AI_EXPLAIN_SOURCE_MAX_BYTES"
@@ -53,6 +53,12 @@ func Init() error {
 	}
 
 	model := os.Getenv(envModel)
+	if strings.HasPrefix(strings.ToLower(model), "claude-") {
+		// A model id left over from the Anthropic era would make every call
+		// fail at OpenAI; fall back to the default and say so.
+		log.Printf("WARN: %s=%s is not an OpenAI model, using the default", envModel, model)
+		model = ""
+	}
 	maxTokens, _ := strconv.Atoi(os.Getenv(envMaxTokens))
 	if maxTokens <= 0 {
 		maxTokens = 1500

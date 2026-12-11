@@ -30,10 +30,10 @@ type regenerationAuthorizer interface {
 
 // RegisterContractExplainRoute wires the challenge and explanation POST
 // routes onto the supplied router. Routes stay registered when
-// EXPERT_ANALIST_CLAUDE_HAIKU is absent; the handler returns 503 so the rest
+// AI_EXPLAIN_OPENAI_API_KEY is absent; the handler returns 503 so the rest
 // of the backend keeps working.
 //
-// Each call to Anthropic costs real money, so the route is conservatively
+// Each call to the model provider costs real money, so the route is conservatively
 // rate-limited per IP. The verified-only gate inside the explainer is the
 // hard floor: an attacker who somehow exhausts the rate limit STILL can't
 // burn the API budget on unverified contracts (no source means we never
@@ -135,7 +135,7 @@ func contractExplainHandler(
 			return
 		}
 
-		// Anthropic Haiku typically replies in ~3-8s. Give the whole
+		// A small model typically replies in ~3-8s. Give the whole
 		// explain pipeline (mongo lookup + LLM + cache write) a comfortable
 		// 45s deadline so the gin worker isn't tied up indefinitely.
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 45*time.Second)
@@ -188,7 +188,7 @@ func contractExplainHandler(
 			if status, body, ok := knownExplainErrorResponse(err); ok {
 				c.JSON(status, body)
 			} else {
-				// Log the wrapped error server-side (may include Anthropic
+				// Log the wrapped error server-side (may include provider
 				// status / response details) but return a generic public
 				// message, internal error strings can leak provider config
 				// hints (quota messages, model id) that aren't useful to

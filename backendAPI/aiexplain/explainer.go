@@ -25,7 +25,7 @@ var (
 // RegenLimitPerWindow is the hard cap on regenerations per contract per
 // rolling 7-day window. Initial generations don't count; only ?regenerate=1
 // calls consume slots. Combined with the cache (subsequent reads short-
-// circuit to MongoDB) this bounds the Anthropic spend per contract to
+// circuit to MongoDB) this bounds the provider spend per contract to
 // 5 calls per week regardless of how often the page is hit.
 const (
 	RegenLimitPerWindow = 5
@@ -38,14 +38,14 @@ const (
 )
 
 // Explainer is the orchestrator: it enforces the verified-only gate, runs
-// the Anthropic call, and persists the result back to the contract record
+// the model call, and persists the result back to the contract record
 // so subsequent reads are free.
 type Explainer struct {
 	Client modelGenerator
 	Store  generationStore
 
 	// SourceMaxBytes caps how much of the complete verified source bundle we
-	// ship to Anthropic. The historical name is retained for configuration
+	// ship to the model. The historical name is retained for configuration
 	// compatibility; the implementation counts runes to preserve valid UTF-8.
 	SourceMaxBytes int
 
@@ -71,7 +71,7 @@ Output Markdown with only these sections:
 Keep the entire answer under 150 words. Never add sections on risks, security, access control, audit notes, or implementation quality.`
 
 // Explain returns the cached explanation when present, or generates a fresh
-// one via Anthropic and persists it before returning. Forces a fresh call
+// one via the model provider and persists it before returning. Forces a fresh call
 // when regenerate=true.
 func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool) (*ExplainResponse, error) {
 	store := e.Store
@@ -167,7 +167,7 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		)
 	}
 
-	// Regen path: reserve a slot atomically before spending Anthropic
+	// Regen path: reserve a slot atomically before spending provider
 	// credit. ReserveRegenSlot returns ErrRegenCap when the rolling 7-day
 	// cap is hit; we surface that as a typed error the HTTP layer maps to
 	// 429. Initial generations skip this check, only regenerate=true
@@ -219,7 +219,7 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		cooldownLease()
 		return nil, &retryableError{
 			kind:       ErrProviderCooldown,
-			cause:      fmt.Errorf("anthropic: %w", err),
+			cause:      fmt.Errorf("model provider: %w", err),
 			retryAfter: FailureCooldown,
 		}
 	}
