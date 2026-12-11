@@ -53,6 +53,12 @@ func Init() error {
 	}
 
 	model := os.Getenv(envModel)
+	if strings.HasPrefix(strings.ToLower(model), "claude-") {
+		// A model id left over from the Anthropic era would make every call
+		// fail at OpenAI; fall back to the default and say so.
+		log.Printf("WARN: %s=%s is not an OpenAI model, using the default", envModel, model)
+		model = ""
+	}
 	maxTokens, _ := strconv.Atoi(os.Getenv(envMaxTokens))
 	if maxTokens <= 0 {
 		maxTokens = 1500

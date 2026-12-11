@@ -62,6 +62,7 @@ func TestGenerateErrors(t *testing.T) {
 		{"non-200 without error body", http.StatusBadGateway, `{}`, "HTTP 502"},
 		{"not JSON", http.StatusOK, `<html>`, "decode"},
 		{"out of tokens", http.StatusOK, `{"model":"m","choices":[{"message":{"content":""},"finish_reason":"length"}]}`, "ran out of tokens"},
+		{"cut off with partial text", http.StatusOK, `{"model":"m","choices":[{"message":{"content":"**Purpose** A half"},"finish_reason":"length"}]}`, "ran out of tokens"},
 		{"no choices", http.StatusOK, `{"model":"m","choices":[]}`, "no text content"},
 	}
 	for _, tc := range cases {
@@ -75,5 +76,31 @@ func TestGenerateErrors(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestSupportsReasoningEffort(t *testing.T) {
+	for model, want := range map[string]bool{
+		"gpt-5.4-mini": true, "gpt-5-nano": true, "gpt-6.1-sol": true, "o3-mini": true, "o4-mini": true,
+		"gpt-4.1-mini": false, "gpt-4o-mini": false, "claude-haiku-4-5": false, "": false,
+	} {
+		if got := supportsReasoningEffort(model); got != want {
+			t.Errorf("supportsReasoningEffort(%q) = %v, want %v", model, got, want)
+		}
+	}
+}
+
+func TestGenerateOmitsReasoningEffortForOlderModels(t *testing.T) {
+	var raw []byte
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ = io.ReadAll(r.Body)
+		_, _ = io.WriteString(w, `{"model":"gpt-4.1-mini","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	})
+	c.model = "gpt-4.1-mini"
+	if _, _, err := c.Generate(context.Background(), "s", "u"); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if strings.Contains(string(raw), "reasoning_effort") {
+		t.Fatalf("request for gpt-4.1-mini carried reasoning_effort: %s", raw)
 	}
 }

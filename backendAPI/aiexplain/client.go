@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -59,10 +61,14 @@ func NewClient(apiKey, model string, maxTokens int) *Client {
 //
 // We don't stream: the response is short enough that buffering is fine.
 func (c *Client) Generate(ctx context.Context, system, user string) (string, string, error) {
+	effort := ""
+	if supportsReasoningEffort(c.model) {
+		effort = defaultReasoningEffort
+	}
 	body, err := json.Marshal(openAIRequest{
 		Model:               c.model,
 		MaxCompletionTokens: c.maxTokens,
-		ReasoningEffort:     defaultReasoningEffort,
+		ReasoningEffort:     effort,
 		Messages: []openAIMessage{
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},
@@ -102,14 +108,36 @@ func (c *Client) Generate(ctx context.Context, system, user string) (string, str
 	}
 
 	for _, choice := range parsed.Choices {
+		// A cut-off answer would be cached and served as complete, so it
+		// counts as a failure even when some text came back.
+		if choice.FinishReason == "length" {
+			return "", parsed.Model, fmt.Errorf("openai ran out of tokens before the answer was complete")
+		}
 		if choice.Message.Content != "" {
 			return choice.Message.Content, parsed.Model, nil
 		}
-		if choice.FinishReason == "length" {
-			return "", parsed.Model, fmt.Errorf("openai ran out of tokens before answering")
-		}
 	}
 	return "", parsed.Model, fmt.Errorf("openai returned no text content")
+}
+
+// supportsReasoningEffort reports whether the model accepts reasoning_effort.
+// Reasoning models (gpt-5 and later, the o-series) do; older chat models such
+// as gpt-4.1 reject the parameter, so it is left out for them.
+func supportsReasoningEffort(model string) bool {
+	m := strings.ToLower(model)
+	if strings.HasPrefix(m, "o1") || strings.HasPrefix(m, "o3") || strings.HasPrefix(m, "o4") {
+		return true
+	}
+	if !strings.HasPrefix(m, "gpt-") {
+		return false
+	}
+	rest := strings.TrimPrefix(m, "gpt-")
+	major := rest
+	if i := strings.IndexAny(rest, ".-"); i >= 0 {
+		major = rest[:i]
+	}
+	n, err := strconv.Atoi(major)
+	return err == nil && n >= 5
 }
 
 // truncate caps the displayed length of a log message safely against
