@@ -10,6 +10,7 @@ import config from '../../config';
 import FundFlowPanel from './fund-flow';
 import OrderBookLoading from './loading';
 import { palette } from '../lib/theme';
+import SmoothSpinner from '../components/SmoothSpinner';
 import TimeDisplay from '../components/TimeDisplay';
 import {
   buildGroupedLadder,
@@ -99,17 +100,13 @@ function StatusBadge({
   isError: boolean;
   stale: boolean;
 }): JSX.Element {
-  const label = isError || stale ? 'Data delayed' : isFetching ? 'Updating' : 'Live';
-  const tone =
-    isError || stale
-      ? 'border-warning/30 bg-warning/10 text-warning'
-      : 'border-success/30 bg-success/10 text-success';
+  const delayed = isError || stale;
+  const label = delayed ? 'Data delayed' : isFetching ? 'Updating' : 'Live';
+  const tone = delayed ? 'text-warning' : 'text-success';
   return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${tone}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-      {label}
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${tone}`}>
+      {!delayed && <SmoothSpinner className="h-3 w-3" />}
+      <span>{label}</span>
     </span>
   );
 }
@@ -131,11 +128,7 @@ function VenueBreakdownStrip({ venues }: { venues: OrderBookVenueStatus[] }): JS
             key={venue.id}
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
           >
-            <span className="inline-flex items-center gap-2 font-medium text-text-primary">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : 'bg-warning'}`}
-                aria-hidden="true"
-              />
+            <span className={`font-medium ${ok ? 'text-text-primary' : 'text-warning'}`}>
               {venue.name}
             </span>
             {ok ? (

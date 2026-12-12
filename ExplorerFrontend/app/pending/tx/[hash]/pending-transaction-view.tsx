@@ -23,6 +23,7 @@ import {
   type DecodedTokenTransfer,
 } from '../../../lib/helpers';
 import Badge from '../../../components/Badge';
+import StatusIndicator from '../../../components/StatusIndicator';
 import Breadcrumbs from '../../../components/Breadcrumbs';
 import DetailRow from '../../../components/DetailRow';
 import CopyButton from '../../../components/CopyButton';
@@ -355,9 +356,9 @@ export default function PendingTransactionView({
             </div>
           </DetailRow>
           <DetailRow label="Status">
-            <Badge variant="warning" dot>
+            <StatusIndicator tone="warning" indicator="spinner">
               <InterfaceText text="Pending" />
-            </Badge>
+            </StatusIndicator>
             <span className="text-text-muted text-xs ml-2">Awaiting block inclusion</span>
           </DetailRow>
           <DetailRow label="Value">

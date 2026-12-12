@@ -23,6 +23,7 @@ import {
   type WithdrawalsResponse,
 } from '../../lib/explorerTelemetry';
 import Badge from '../../components/Badge';
+import StatusIndicator from '../../components/StatusIndicator';
 import CollapsibleHex from '../../components/CollapsibleHex';
 import CopyButton from '../../components/CopyButton';
 import AddressFingerprint from '../../components/AddressFingerprint';
@@ -237,9 +238,9 @@ function ValidatorWithdrawalsSection({ index }: { index: string }) {
             Withdrawal Payouts
           </h2>
           {total > 0 && (
-            <Badge variant="quantum" dot>
+            <span className="text-xs font-mono text-text-secondary tabular-nums">
               {formatShorToQuanta(totalShor)} {NATIVE_UNIT}
-            </Badge>
+            </span>
           )}
         </div>
         {total > 0 && (
@@ -358,10 +359,18 @@ export function ValidatorDetailContent({
       exited: 'neutral',
       slashed: 'error',
     };
+    const indicator =
+      status === 'active'
+        ? 'check'
+        : status === 'pending'
+          ? 'spinner'
+          : status === 'slashed'
+            ? 'cross'
+            : 'none';
     return (
-      <Badge variant={variantMap[status] || 'warning'} size="md" dot>
+      <StatusIndicator tone={variantMap[status] || 'warning'} size="md" indicator={indicator}>
         {formatBeaconStatusLabel(beaconStatus, status)}
-      </Badge>
+      </StatusIndicator>
     );
   };
 
@@ -406,9 +415,7 @@ export function ValidatorDetailContent({
               <h1 className="section-title">Validator #{validator.index}</h1>
               {getStatusBadge(validator.status, validator.beaconStatus)}
               {validator.inSyncCommittee && (
-                <Badge variant="quantum" size="md" dot>
-                  In Sync Committee
-                </Badge>
+                <span className="text-xs font-medium text-quantum">In Sync Committee</span>
               )}
             </div>
             <p className="text-xs sm:text-sm font-mono text-text-muted mt-1.5">
@@ -525,9 +532,12 @@ export function ValidatorDetailContent({
               >
                 <span className="text-sm text-text-secondary">{item.label}</span>
                 {typeof item.ok === 'boolean' ? (
-                  <Badge variant={item.ok ? 'success' : 'error'} dot>
+                  <StatusIndicator
+                    tone={item.ok ? 'success' : 'error'}
+                    indicator={item.ok ? 'check' : 'cross'}
+                  >
                     {item.ok ? 'Correct' : 'Missed'}
-                  </Badge>
+                  </StatusIndicator>
                 ) : (
                   <span className="text-xs text-text-muted">-</span>
                 )}

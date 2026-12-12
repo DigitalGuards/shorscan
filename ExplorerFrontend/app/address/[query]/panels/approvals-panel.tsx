@@ -6,6 +6,7 @@ import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import config from '../../../../config';
 import Badge from '../../../components/Badge';
+import StatusIndicator from '../../../components/StatusIndicator';
 import CopyButton from '../../../components/CopyButton';
 import AddressFingerprint from '../../../components/AddressFingerprint';
 import EmptyState from '../../../components/EmptyState';
@@ -45,11 +46,7 @@ function formatAllowanceCell(row: TokenApprovalRecord): JSX.Element {
     return <span className="text-xs font-mono text-text-muted">0</span>;
   }
   if (isUnlimitedApproval(row.amount)) {
-    return (
-      <Badge variant="warning" dot>
-        Unlimited
-      </Badge>
-    );
+    return <span className="text-xs font-medium text-warning">Unlimited</span>;
   }
   try {
     return (
@@ -262,9 +259,12 @@ export default function ApprovalsPanel({ address, onLoaded }: ApprovalsPanelProp
                       </td>
                       <td className="px-4 py-3">{formatAllowanceCell(row)}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={row.approved ? 'success' : 'neutral'} dot>
+                        <StatusIndicator
+                          tone={row.approved ? 'success' : 'neutral'}
+                          indicator={row.approved ? 'check' : 'none'}
+                        >
                           {row.approved ? 'Active' : 'Revoked'}
-                        </Badge>
+                        </StatusIndicator>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-col text-xs">
@@ -306,9 +306,12 @@ export default function ApprovalsPanel({ address, onLoaded }: ApprovalsPanelProp
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge variant={kind.variant}>{kind.label}</Badge>
-                      <Badge variant={row.approved ? 'success' : 'neutral'} dot>
+                      <StatusIndicator
+                        tone={row.approved ? 'success' : 'neutral'}
+                        indicator={row.approved ? 'check' : 'none'}
+                      >
                         {row.approved ? 'Active' : 'Revoked'}
-                      </Badge>
+                      </StatusIndicator>
                     </div>
                     {row.blockTimestamp > 0 && (
                       <span className="text-xs text-text-muted">

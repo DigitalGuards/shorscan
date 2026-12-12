@@ -14,7 +14,7 @@ import { isArray } from '../../lib/guards';
 import { formatAmount, NATIVE_UNIT, truncateHash } from '../../lib/helpers';
 import { parsePendingTransactionsPage } from '../../lib/listResponses';
 import type { PendingTransaction } from '@/app/types';
-import Badge from '../../components/Badge';
+import StatusIndicator from '../../components/StatusIndicator';
 import Pagination from '../../components/Pagination';
 
 interface PaginatedResponse {
@@ -189,9 +189,18 @@ export default function PendingList({ initialData, currentPage }: PendingListPro
                           <span className="text-text-muted text-xs ml-1">{NATIVE_UNIT}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant={statusVariant(tx.status)} dot>
+                          <StatusIndicator
+                            tone={statusVariant(tx.status)}
+                            indicator={
+                              tx.status === 'mined'
+                                ? 'check'
+                                : tx.status === 'dropped'
+                                  ? 'cross'
+                                  : 'spinner'
+                            }
+                          >
                             {tx.status}
-                          </Badge>
+                          </StatusIndicator>
                         </td>
                         <td className="px-4 py-3 text-text-secondary tabular-nums hidden md:table-cell">
                           {tx.createdAt ? <TimeDisplay timestamp={tx.createdAt} relative /> : '-'}

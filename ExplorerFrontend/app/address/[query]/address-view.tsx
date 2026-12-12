@@ -4,6 +4,7 @@ import QRCodeButton from "../../components/QRCodeButton";
 import ContractTabs from "../../components/ContractTabs";
 import VerifiedBadge from "../../components/VerifiedBadge";
 import Badge from "../../components/Badge";
+import StatusIndicator from "../../components/StatusIndicator";
 import { trustedContractMetadataABI } from "../../components/ContractMetadataProvenanceNotice";
 import LiveAddressStats from "./live-address-stats";
 import type { AddressAggregateResponse } from "./address-tabs";
@@ -179,9 +180,12 @@ export default function AddressView({ addressData, addressSegment, qnsName }: Ad
                                             <VerifiedBadge record={contractData} />
                                         )}
                                     </div>
-                                    <Badge variant={contractData.status === "0x1" ? "success" : "error"} dot>
+                                    <StatusIndicator
+                                        tone={contractData.status === "0x1" ? "success" : "error"}
+                                        indicator={contractData.status === "0x1" ? "check" : "cross"}
+                                    >
                                         {contractData.status === "0x1" ? "Deployed" : "Failed"}
-                                    </Badge>
+                                    </StatusIndicator>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

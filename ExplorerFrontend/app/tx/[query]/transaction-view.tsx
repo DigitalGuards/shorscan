@@ -1,5 +1,6 @@
 'use client';
 import InterfaceText from '../../components/InterfaceText';
+import StatusIndicator from '../../components/StatusIndicator';
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -410,7 +411,20 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
             </div>
           </DetailRow>
           <DetailRow label="Status">
-            <Badge variant={badgeVariant} dot>{effectiveStatus.text}</Badge>
+            <StatusIndicator
+              tone={badgeVariant}
+              indicator={
+                isReverted
+                  ? 'cross'
+                  : effectiveStatus.color === 'bg-green-500'
+                    ? 'check'
+                    : confirmations === null
+                      ? 'spinner'
+                      : 'none'
+              }
+            >
+              {effectiveStatus.text}
+            </StatusIndicator>
             <span className="text-text-muted text-xs ml-2">{confirmationText}</span>
             {isReverted && (
               <p className="text-xs text-text-muted mt-2 max-w-prose">

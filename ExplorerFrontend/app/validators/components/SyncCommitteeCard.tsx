@@ -5,7 +5,6 @@ import Link from 'next/link';
 import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import config from '../../../config';
-import Badge from '../../components/Badge';
 import {
   parseSyncCommitteesResponse,
   type SyncCommitteesResponse,
@@ -74,9 +73,9 @@ export default function SyncCommitteeCard(): JSX.Element | null {
           >
             Sync Committee
           </h2>
-          <Badge variant="quantum" dot>
+          <span className="text-xs font-mono text-text-muted tabular-nums">
             Period #{activeRecord.period.toLocaleString('en-US')}
-          </Badge>
+          </span>
           <span className="text-xs font-mono text-text-muted">
             Epochs {activeRecord.startEpoch.toLocaleString('en-US')} -{' '}
             {activeRecord.endEpoch.toLocaleString('en-US')}

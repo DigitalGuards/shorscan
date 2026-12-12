@@ -6,7 +6,6 @@ import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import config from '../../../config';
 import TabPillBar from '../../components/TabPillBar';
-import Badge from '../../components/Badge';
 import AddressText from '../../components/AddressText';
 import CopyButton from '../../components/CopyButton';
 import EmptyState from '../../components/EmptyState';
@@ -155,9 +154,9 @@ export default function BeaconActivityPanel(): JSX.Element {
           </p>
         </div>
         {withdrawalsQuery.data && withdrawalsQuery.data.totalShor > 0 && activeTab === 'withdrawals' && (
-          <Badge variant="quantum" dot>
+          <span className="text-xs font-mono text-text-secondary tabular-nums">
             {formatShorToQuanta(withdrawalsQuery.data.totalShor)} {NATIVE_UNIT} total swept
-          </Badge>
+          </span>
         )}
       </div>
 
