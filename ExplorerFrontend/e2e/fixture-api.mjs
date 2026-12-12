@@ -136,7 +136,7 @@ const pendingFixture = (id) => ({
   lastSeen: Math.floor(Date.now() / 1000),
   accessList: [],
   blockHash: null,
-  chainId: '0x301826',
+  chainId: '0x7e7e',
   publicKey: '',
   transactionIndex: null,
   type: '0x2',

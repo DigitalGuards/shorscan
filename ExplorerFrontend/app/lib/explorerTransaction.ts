@@ -2,12 +2,12 @@ import { TX_HASH_RE } from './helpers';
 import { CURRENT_EXPLORER_CHAIN_ID_HEX } from './navigation';
 import { canonicalizeQrlAddress } from './qrlAddress';
 
-// The QRL 2.0 test network relaunched with 64-byte hashes: chain id 3151910
-// and its block 0. Contract writes are offered on this network only.
-const WRITE_CHAIN_ID_HEX = '0x301826';
+// The QRL v2.0 RC1 Testnet (64-byte hashes): chain id 32382 and its block 0.
+// Contract writes are offered on this network only.
+const WRITE_CHAIN_ID_HEX = '0x7e7e';
 const TESTNET_GENESIS_HASH =
-  '0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad' +
-  '3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10';
+  '0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab' +
+  '5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7';
 
 interface TransactionProvider {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -38,7 +38,7 @@ export async function sendExplorerTransaction(
     !/^0x[0-9a-fA-F]+$/.test(chainId) ||
     BigInt(chainId) !== BigInt(expectedChainId)
   ) {
-    throw new Error('Wallet network mismatch: select QRL Testnet v3 (Private)');
+    throw new Error('Wallet network mismatch: select QRL v2.0 RC1 Testnet');
   }
   if (
     typeof genesis !== 'object' ||

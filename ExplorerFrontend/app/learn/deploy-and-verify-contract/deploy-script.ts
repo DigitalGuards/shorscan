@@ -16,7 +16,7 @@ web3.qrl.wallet.add(hexseed);
 
 async function main() {
   const chainId = BigInt(await web3.qrl.getChainId());
-  if (chainId !== 3151910n) throw new Error('unexpected chain: ' + chainId);
+  if (chainId !== 32382n) throw new Error('unexpected chain: ' + chainId);
 
   const deploy = new web3.qrl.Contract(abi)
     .deploy({ data: bytecode, arguments: [] });
