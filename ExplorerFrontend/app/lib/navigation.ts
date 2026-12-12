@@ -114,24 +114,25 @@ export function isNavigationActive(pathname: string, href: string): boolean {
   return ['/learn', '/contracts', '/pending/1'].includes(href) && pathname.startsWith(`${base}/`);
 }
 
-export type ExplorerNetworkId = 'testnet-v3' | 'mainnet';
+export type ExplorerNetworkId = 'testnet-rc1' | 'mainnet';
 export type ExplorerNetworkStatus = 'active' | 'live' | 'planned';
 
 /**
  * The network this build serves. Set NEXT_PUBLIC_EXPLORER_NETWORK at build
- * time for future mainnet builds. QRL v3 is the default at shorscan.com.
+ * time for future mainnet builds. The QRL v2.0 RC1 Testnet is the default at
+ * shorscan.com.
  */
 export const CURRENT_EXPLORER_NETWORK: ExplorerNetworkId =
   process.env.NEXT_PUBLIC_EXPLORER_NETWORK === 'mainnet'
     ? process.env.NEXT_PUBLIC_EXPLORER_NETWORK
-    : 'testnet-v3';
+    : 'testnet-rc1';
 
 const EXPLORER_NETWORK_CATALOG: ReadonlyArray<{
   id: ExplorerNetworkId;
   name: string;
   href: string | null;
 }> = [
-  { id: 'testnet-v3', name: 'QRL Testnet v3 (Private)', href: 'https://shorscan.com' },
+  { id: 'testnet-rc1', name: 'QRL v2.0 RC1 Testnet', href: 'https://shorscan.com' },
   { id: 'mainnet', name: 'QRL Mainnet', href: null },
 ];
 
@@ -148,11 +149,11 @@ export const EXPLORER_NETWORKS: ReadonlyArray<{
 
 export const CURRENT_EXPLORER_NETWORK_NAME =
   EXPLORER_NETWORKS.find((network) => network.status === 'active')?.name ??
-  'QRL Testnet v3 (Private)';
+  'QRL v2.0 RC1 Testnet';
 
 const EXPLORER_CHAIN_ID_HEX: Record<ExplorerNetworkId, string | null> = {
-  // 3151910: the test network relaunched with 64-byte hashes.
-  'testnet-v3': '0x301826',
+  // 32382: the QRL Foundation's QRL v2.0 RC1 Testnet (64-byte hashes).
+  'testnet-rc1': '0x7e7e',
   mainnet: null,
 };
 

@@ -66,7 +66,7 @@ for (const width of [390, 1280]) {
     const assertNoClaims = await fixture(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/faucet');
-    await expect(page).toHaveTitle('QRL Testnet v3 Faucet | ShorScan');
+    await expect(page).toHaveTitle('QRL v2.0 RC1 Testnet Faucet | ShorScan');
     await expect(page.getByTestId('captcha-fixture')).toBeVisible();
     const submit = page.getByRole('button', { name: 'Request testnet Quanta' });
     await page
@@ -98,7 +98,7 @@ test('missing runtime CAPTCHA key displays a fail-closed error', async ({ page }
   const assertNoClaims = await fixture(page, { ...status, turnstileSiteKey: null });
   await page.goto('/faucet');
   await expect(
-    page.getByRole('main', { name: 'QRL Testnet v3 Faucet' }).getByRole('alert')
+    page.getByRole('main', { name: 'QRL v2.0 RC1 Testnet Faucet' }).getByRole('alert')
   ).toContainText('Captcha is unavailable. Please try again later.');
   await expect(page.getByRole('button', { name: 'Request testnet Quanta' })).toBeDisabled();
   await expect(page.getByTestId('captcha-fixture')).toHaveCount(0);
@@ -111,7 +111,7 @@ test('blocked CAPTCHA script reports recovery instead of a silent disabled butto
   const assertNoClaims = await fixture(page, status, true);
   await page.goto('/faucet');
   await expect(
-    page.getByRole('main', { name: 'QRL Testnet v3 Faucet' }).getByRole('alert')
+    page.getByRole('main', { name: 'QRL v2.0 RC1 Testnet Faucet' }).getByRole('alert')
   ).toContainText('Captcha could not load. Please reload the page.');
   await expect(page.getByRole('button', { name: 'Request testnet Quanta' })).toBeDisabled();
   assertNoClaims();
@@ -121,7 +121,7 @@ test('malformed status fails closed without displaying a claim form', async ({ p
   const assertNoClaims = await fixture(page, { configured: 'yes' });
   await page.goto('/faucet');
   await expect(
-    page.getByRole('main', { name: 'QRL Testnet v3 Faucet' }).getByRole('alert')
+    page.getByRole('main', { name: 'QRL v2.0 RC1 Testnet Faucet' }).getByRole('alert')
   ).toContainText('Faucet status is unavailable. Please reload the page.');
   await expect(page.getByRole('button', { name: 'Request testnet Quanta' })).toHaveCount(0);
   assertNoClaims();

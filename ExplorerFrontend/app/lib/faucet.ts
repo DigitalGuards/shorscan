@@ -1,15 +1,16 @@
-import 'server-only';
+import "server-only";
 
-import { Web3 } from '@theqrl/web3';
-import { MLDSA87 } from '@theqrl/wallet.js';
+import { Web3 } from "@theqrl/web3";
+import { MLDSA87 } from "@theqrl/wallet.js";
 
-import type { Collection, ObjectId } from 'mongodb';
+import type { Collection, ObjectId } from "mongodb";
 
-import { getFaucetDb } from './mongodb';
-import { canonicalizeQrlAddress } from './qrlAddress';
-import { TX_HASH_RE } from './helpers';
-import { publicTurnstileSiteKey } from '../faucet/captcha';
-import { errorMessage, isRecord, isArray } from './guards';
+import { getFaucetDb } from "./mongodb";
+import { canonicalizeQrlAddress } from "./qrlAddress";
+import { CURRENT_EXPLORER_CHAIN_ID_HEX } from "./navigation";
+import { TX_HASH_RE } from "./helpers";
+import { publicTurnstileSiteKey } from "../faucet/captcha";
+import { errorMessage, isRecord, isArray } from "./guards";
 
 /**
  * Server-only faucet core: configuration, QRL address handling, account
@@ -29,8 +30,8 @@ import { errorMessage, isRecord, isArray } from './guards';
 
 // ── Configuration ──────────────────────────────────────────────────────────
 
-const DEFAULT_RPC_URL = 'https://qrlwallet.com/api/qrl-rpc/testnet';
-const CLAIMS_COLLECTION = 'faucetClaims';
+const DEFAULT_RPC_URL = "https://qrlwallet.com/api/qrl-rpc/rc1";
+const CLAIMS_COLLECTION = "faucetClaims";
 
 export interface FaucetConfig {
   /** Whole-quanta amount sent per successful claim. */
@@ -67,9 +68,9 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 
 /** A drip amount must be a positive whole number of quanta; otherwise default to 10. */
 function parseDripQuanta(raw: string | undefined): string {
-  const v = (raw || '').trim();
+  const v = (raw || "").trim();
   if (/^\d+$/.test(v) && BigInt(v) > BigInt(0)) return v;
-  return '10';
+  return "10";
 }
 
 // Log the "no captcha" warning at most once per process so an unprotected
@@ -84,18 +85,21 @@ export function getFaucetConfig(): FaucetConfig {
   // The faucet needs both a funding seed AND a Mongo connection for the
   // cooldown store; without the latter every claim would fail at runtime, so
   // we only report "online" when both are present.
-  const configured = Boolean(process.env.FAUCET_SEED && process.env.DATABASE_URL);
-  const isProd = process.env.NODE_ENV === 'production';
-  const allowNoCaptcha = process.env.FAUCET_ALLOW_NO_CAPTCHA === 'true' || !isProd;
+  const configured = Boolean(
+    process.env.FAUCET_SEED && process.env.DATABASE_URL,
+  );
+  const isProd = process.env.NODE_ENV === "production";
+  const allowNoCaptcha =
+    process.env.FAUCET_ALLOW_NO_CAPTCHA === "true" || !isProd;
 
   if (configured && !captchaEnabled && !warnedNoCaptcha) {
     warnedNoCaptcha = true;
     console.warn(
-      '[faucet] Turnstile is NOT configured - the faucet has no captcha protection. ' +
-        'Set TURNSTILE_SECRET + NEXT_PUBLIC_TURNSTILE_SITE_KEY before exposing it publicly' +
+      "[faucet] Turnstile is NOT configured - the faucet has no captcha protection. " +
+        "Set TURNSTILE_SECRET + NEXT_PUBLIC_TURNSTILE_SITE_KEY before exposing it publicly" +
         (isProd && !allowNoCaptcha
-          ? '. Claims are disabled until captcha is configured (set FAUCET_ALLOW_NO_CAPTCHA=true to override).'
-          : '.')
+          ? ". Claims are disabled until captcha is configured (set FAUCET_ALLOW_NO_CAPTCHA=true to override)."
+          : "."),
     );
   }
 
@@ -106,7 +110,10 @@ export function getFaucetConfig(): FaucetConfig {
     configured,
     captchaEnabled,
     turnstileSiteKey: publicTurnstileSiteKey(siteKey),
-    dailyCapQuanta: Math.max(0, Math.floor(Number(process.env.FAUCET_DAILY_CAP_QUANTA) || 0)),
+    dailyCapQuanta: Math.max(
+      0,
+      Math.floor(Number(process.env.FAUCET_DAILY_CAP_QUANTA) || 0),
+    ),
     allowNoCaptcha,
   };
 }
@@ -115,18 +122,18 @@ export function getFaucetConfig(): FaucetConfig {
 export class FaucetError extends Error {
   constructor(
     public code:
-      | 'NOT_CONFIGURED'
-      | 'INVALID_ADDRESS'
-      | 'CAPTCHA_FAILED'
-      | 'COOLDOWN'
-      | 'DAILY_CAP'
-      | 'INSUFFICIENT_FAUCET_FUNDS'
-      | 'BROADCAST_FAILED',
+      | "NOT_CONFIGURED"
+      | "INVALID_ADDRESS"
+      | "CAPTCHA_FAILED"
+      | "COOLDOWN"
+      | "DAILY_CAP"
+      | "INSUFFICIENT_FAUCET_FUNDS"
+      | "BROADCAST_FAILED",
     message: string,
-    public meta?: Record<string, unknown>
+    public meta?: Record<string, unknown>,
   ) {
     super(message);
-    this.name = 'FaucetError';
+    this.name = "FaucetError";
   }
 }
 
@@ -154,8 +161,8 @@ export function ipCooldownKey(ip: string | null): string | null {
   const raw = ip.trim();
   if (!raw) return null;
   // Strip an IPv6 zone id (e.g. fe80::1%eth0) before anything else.
-  const addr = raw.split('%')[0];
-  if (!addr.includes(':')) return addr; // IPv4 (or already a key)
+  const addr = raw.split("%")[0];
+  if (!addr.includes(":")) return addr; // IPv4 (or already a key)
 
   // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1), which a dual-stack socket hands
   // back for plain IPv4 clients. Its first four hextets are all zero, so the
@@ -165,21 +172,24 @@ export function ipCooldownKey(ip: string | null): string | null {
   if (mapped) return mapped[1];
 
   // Expand `::` and take the first four hextets (the /64 network prefix).
-  const halves = addr.split('::');
+  const halves = addr.split("::");
   if (halves.length > 2) return raw; // malformed - more than one '::'
-  const head = halves[0] ? halves[0].split(':') : [];
-  const tail = halves.length === 2 ? (halves[1] ? halves[1].split(':') : []) : [];
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail =
+    halves.length === 2 ? (halves[1] ? halves[1].split(":") : []) : [];
   let groups: string[];
   if (halves.length === 2) {
     const fill = 8 - head.length - tail.length;
     if (fill < 0) return raw;
-    groups = [...head, ...Array.from({ length: fill }, () => '0'), ...tail];
+    groups = [...head, ...Array.from({ length: fill }, () => "0"), ...tail];
   } else {
     groups = head;
   }
   if (groups.length < 4) return raw;
-  const prefix = groups.slice(0, 4).map((g) => (g || '0').toLowerCase().replace(/^0+(?=.)/, ''));
-  return prefix.join(':') + '::/64';
+  const prefix = groups
+    .slice(0, 4)
+    .map((g) => (g || "0").toLowerCase().replace(/^0+(?=.)/, ""));
+  return prefix.join(":") + "::/64";
 }
 
 // ── web3 instance + faucet account (memoised) ────────────────────────────────
@@ -205,14 +215,17 @@ function getWeb3(): Web3 {
 function resolveSeed(): string {
   const raw = process.env.FAUCET_SEED;
   if (!raw || !raw.trim()) {
-    throw new FaucetError('NOT_CONFIGURED', 'Faucet is not configured (no funding seed)');
+    throw new FaucetError(
+      "NOT_CONFIGURED",
+      "Faucet is not configured (no funding seed)",
+    );
   }
   const value = raw.trim();
-  if (value.includes(' ')) {
+  if (value.includes(" ")) {
     // Mnemonic → hex extended seed.
     return MLDSA87.newWalletFromMnemonic(value).getHexExtendedSeed();
   }
-  return value.startsWith('0x') ? value : '0x' + value;
+  return value.startsWith("0x") ? value : "0x" + value;
 }
 
 let cachedSeed: string | null = null;
@@ -225,13 +238,16 @@ function getSeed(): string {
 
 function rpcQuantity(value: unknown): bigint {
   if (
-    (typeof value === 'bigint' && value >= BigInt(0)) ||
-    (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) ||
-    (typeof value === 'string' && /^(?:\d+|0x[0-9a-fA-F]+)$/.test(value))
+    (typeof value === "bigint" && value >= BigInt(0)) ||
+    (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) ||
+    (typeof value === "string" && /^(?:\d+|0x[0-9a-fA-F]+)$/.test(value))
   ) {
     return BigInt(value);
   }
-  throw new FaucetError('BROADCAST_FAILED', 'The node returned an invalid transaction quantity');
+  throw new FaucetError(
+    "BROADCAST_FAILED",
+    "The node returned an invalid transaction quantity",
+  );
 }
 
 /** Canonical `Q…` address of the configured faucet account. */
@@ -240,10 +256,10 @@ export function getFaucetAddress(): string {
     const account: unknown = getWeb3().qrl.accounts.seedToAccount(getSeed());
     if (
       !isRecord(account) ||
-      typeof account.address !== 'string' ||
+      typeof account.address !== "string" ||
       !canonicalizeQrlAddress(account.address)
     ) {
-      throw new FaucetError('NOT_CONFIGURED', 'Invalid faucet funding account');
+      throw new FaucetError("NOT_CONFIGURED", "Invalid faucet funding account");
     }
     cachedFaucetAddress = account.address;
   }
@@ -276,7 +292,7 @@ function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
   // rejection propagate into the *next* waiter's run.
   dripLock = result.then(
     () => undefined,
-    () => undefined
+    () => undefined,
   );
   return result;
 }
@@ -288,10 +304,15 @@ async function drippedQuantaSince(windowStart: Date): Promise<bigint> {
   const rows: unknown = await col
     .find({ createdAt: { $gt: windowStart } }, { projection: { amount: 1 } })
     .toArray();
-  if (!isArray(rows)) throw new FaucetError('BROADCAST_FAILED', 'Invalid faucet claim history');
+  if (!isArray(rows))
+    throw new FaucetError("BROADCAST_FAILED", "Invalid faucet claim history");
   return rows.reduce<bigint>((acc, r) => {
-    if (!isRecord(r) || typeof r.amount !== 'string' || !/^\d+$/.test(r.amount)) {
-      throw new FaucetError('BROADCAST_FAILED', 'Invalid faucet claim amount');
+    if (
+      !isRecord(r) ||
+      typeof r.amount !== "string" ||
+      !/^\d+$/.test(r.amount)
+    ) {
+      throw new FaucetError("BROADCAST_FAILED", "Invalid faucet claim amount");
     }
     return acc + BigInt(r.amount);
   }, BigInt(0));
@@ -324,17 +345,17 @@ async function dripExclusive(to: string): Promise<DripResult> {
     const used = await drippedQuantaSince(since);
     if (used > BigInt(dailyCapQuanta)) {
       throw new FaucetError(
-        'DAILY_CAP',
-        'The faucet has reached its daily limit. Please try again tomorrow.'
+        "DAILY_CAP",
+        "The faucet has reached its daily limit. Please try again tomorrow.",
       );
     }
   }
 
-  const value = BigInt(web3.utils.toPlanck(dripQuanta, 'quanta'));
+  const value = BigInt(web3.utils.toPlanck(dripQuanta, "quanta"));
 
   // Gas: 21000 for a native transfer; fee derived from the node's gas price.
   const gas = BigInt(21000);
-  const oneGquanta = BigInt('1000000000'); // 1 gquanta fallback
+  const oneGquanta = BigInt("1000000000"); // 1 gquanta fallback
   let gasPrice: unknown;
   try {
     gasPrice = await web3.qrl.getGasPrice();
@@ -351,22 +372,48 @@ async function dripExclusive(to: string): Promise<DripResult> {
   try {
     balance = rpcQuantity(await web3.qrl.getBalance(from));
   } catch (err) {
-    throw new FaucetError('BROADCAST_FAILED', 'Unable to reach the QRL node', {
+    throw new FaucetError("BROADCAST_FAILED", "Unable to reach the QRL node", {
       cause: errorMessage(err),
     });
   }
   const maxCost = value + gas * maxFeePerGas;
   if (balance < maxCost) {
     throw new FaucetError(
-      'INSUFFICIENT_FAUCET_FUNDS',
-      'The faucet is temporarily out of funds. Please try again later.',
-      { faucetAddress: from }
+      "INSUFFICIENT_FAUCET_FUNDS",
+      "The faucet is temporarily out of funds. Please try again later.",
+      { faucetAddress: from },
     );
   }
 
-  const nonce = rpcQuantity(await web3.qrl.getTransactionCount(from, 'pending'));
+  // Pay out only on the network this explorer serves. The signature commits
+  // to the chain checked here, so a faucet RPC on another network can never
+  // receive a payment meant for this one.
+  let chainId: bigint;
+  try {
+    chainId = rpcQuantity(await web3.qrl.getChainId());
+  } catch (err) {
+    throw new FaucetError("BROADCAST_FAILED", "Unable to reach the QRL node", {
+      cause: errorMessage(err),
+    });
+  }
+  if (
+    CURRENT_EXPLORER_CHAIN_ID_HEX === null ||
+    chainId !== BigInt(CURRENT_EXPLORER_CHAIN_ID_HEX)
+  ) {
+    throw new FaucetError(
+      "BROADCAST_FAILED",
+      "The faucet node serves another network",
+    );
+  }
+
+  const nonce = rpcQuantity(
+    await web3.qrl.getTransactionCount(from, "pending"),
+  );
   if (nonce > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new FaucetError('BROADCAST_FAILED', 'The node returned an unsafe transaction nonce');
+    throw new FaucetError(
+      "BROADCAST_FAILED",
+      "The node returned an unsafe transaction nonce",
+    );
   }
 
   const tx = {
@@ -374,10 +421,11 @@ async function dripExclusive(to: string): Promise<DripResult> {
     to,
     value: value.toString(),
     gas: Number(gas),
-    type: '0x2',
+    type: "0x2",
     maxFeePerGas: web3.utils.toHex(maxFeePerGas),
     maxPriorityFeePerGas: web3.utils.toHex(maxPriorityFeePerGas),
     nonce: Number(nonce),
+    chainId: web3.utils.toHex(chainId),
   };
 
   let rawTransaction: string;
@@ -386,19 +434,26 @@ async function dripExclusive(to: string): Promise<DripResult> {
     const signed: unknown = await web3.qrl.accounts.signTransaction(tx, seed);
     if (
       !isRecord(signed) ||
-      typeof signed.rawTransaction !== 'string' ||
+      typeof signed.rawTransaction !== "string" ||
       !/^0x(?:[0-9a-fA-F]{2})+$/.test(signed.rawTransaction) ||
-      typeof signed.transactionHash !== 'string' ||
+      typeof signed.transactionHash !== "string" ||
       !TX_HASH_RE.test(signed.transactionHash)
     ) {
-      throw new FaucetError('BROADCAST_FAILED', 'The signer returned an invalid transaction');
+      throw new FaucetError(
+        "BROADCAST_FAILED",
+        "The signer returned an invalid transaction",
+      );
     }
     rawTransaction = signed.rawTransaction;
     txHash = signed.transactionHash;
   } catch (err) {
-    throw new FaucetError('BROADCAST_FAILED', 'Failed to sign the faucet transaction', {
-      cause: errorMessage(err),
-    });
+    throw new FaucetError(
+      "BROADCAST_FAILED",
+      "Failed to sign the faucet transaction",
+      {
+        cause: errorMessage(err),
+      },
+    );
   }
 
   // Broadcast and resolve as soon as the node returns the tx hash. The
@@ -406,20 +461,24 @@ async function dripExclusive(to: string): Promise<DripResult> {
   // insufficient funds the balance check missed, etc.).
   await new Promise<void>((resolve, reject) => {
     const pe = web3.qrl.sendSignedTransaction(rawTransaction);
-    pe.on('transactionHash', () => {
+    pe.on("transactionHash", () => {
       resolve();
     });
-    pe.on('error', (e: unknown) => {
+    pe.on("error", (e: unknown) => {
       reject(e instanceof Error ? e : new Error(errorMessage(e)));
     });
     // If a receipt arrives first (fast chains), that's success too.
-    pe.on('receipt', () => {
+    pe.on("receipt", () => {
       resolve();
     });
   }).catch((err: unknown) => {
-    throw new FaucetError('BROADCAST_FAILED', 'The node rejected the faucet transaction', {
-      cause: errorMessage(err),
-    });
+    throw new FaucetError(
+      "BROADCAST_FAILED",
+      "The node rejected the faucet transaction",
+      {
+        cause: errorMessage(err),
+      },
+    );
   });
 
   return { txHash, amount: dripQuanta, from, to };
@@ -434,23 +493,26 @@ async function dripExclusive(to: string): Promise<DripResult> {
  */
 export async function verifyTurnstile(
   token: string | undefined,
-  ip: string | null
+  ip: string | null,
 ): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET;
   if (!secret) return true; // captcha not enforced
   if (!token) return false;
 
   const body = new URLSearchParams();
-  body.append('secret', secret);
-  body.append('response', token);
-  if (ip) body.append('remoteip', ip);
+  body.append("secret", secret);
+  body.append("response", token);
+  if (ip) body.append("remoteip", ip);
 
   try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    });
+    const res = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      },
+    );
     const data: unknown = await res.json();
     return isRecord(data) && data.success === true;
   } catch {
@@ -469,7 +531,7 @@ interface FaucetClaim {
 }
 
 /** Marker txHash for a reserved-but-not-yet-broadcast claim. */
-const PENDING_TX = 'PENDING';
+const PENDING_TX = "PENDING";
 
 /**
  * How long a PENDING reservation blocks rivals. A drip normally settles in
@@ -500,7 +562,10 @@ async function ensureClaimIndexes(col: Collection<FaucetClaim>): Promise<void> {
     col.createIndex({ ip: 1, createdAt: -1 }),
     // TTL: bound collection growth and auto-clear stale rows (including orphaned
     // PENDING reservations) without a separate sweeper.
-    col.createIndex({ createdAt: 1 }, { expireAfterSeconds: CLAIM_RETENTION_SECONDS }),
+    col.createIndex(
+      { createdAt: 1 },
+      { expireAfterSeconds: CLAIM_RETENTION_SECONDS },
+    ),
   ])
     .then(() => {
       claimIndexesEnsured = true;
@@ -528,7 +593,10 @@ export interface ClaimSlot {
  * On `ok`, the caller MUST settle the reservation: finalizeClaim once the drip
  * is broadcast, or deletePendingClaim if it fails.
  */
-export async function claimSlot(address: string, ip: string | null): Promise<ClaimSlot> {
+export async function claimSlot(
+  address: string,
+  ip: string | null,
+): Promise<ClaimSlot> {
   const { cooldownHours, dripQuanta } = getFaucetConfig();
   const db = await getFaucetDb();
   const col = db.collection<FaucetClaim>(CLAIMS_COLLECTION);
@@ -569,7 +637,7 @@ export async function claimSlot(address: string, ip: string | null): Promise<Cla
         },
       ],
     },
-    { sort: { createdAt: 1 } }
+    { sort: { createdAt: 1 } },
   );
 
   if (rival) {
@@ -577,22 +645,36 @@ export async function claimSlot(address: string, ip: string | null): Promise<Cla
     // A live finalized claim waits out the cooldown; a concurrent PENDING rival
     // (the simultaneous-first-claim case) only needs a brief retry.
     const isPendingRival = rival.txHash === PENDING_TX;
-    const windowMs = isPendingRival ? RESERVATION_TTL_MS : cooldownHours * 3600 * 1000;
+    const windowMs = isPendingRival
+      ? RESERVATION_TTL_MS
+      : cooldownHours * 3600 * 1000;
     const elapsedMs = now.getTime() - rival.createdAt.getTime();
     const remainingMs = windowMs - elapsedMs;
-    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil(remainingMs / 1000)) };
+    return {
+      ok: false,
+      retryAfterSeconds: Math.max(1, Math.ceil(remainingMs / 1000)),
+    };
   }
 
   return { ok: true, claimId: insertedId };
 }
 
 /** Promote a reserved slot to a real claim once the drip is broadcast. */
-export async function finalizeClaim(claimId: ObjectId, result: DripResult): Promise<void> {
+export async function finalizeClaim(
+  claimId: ObjectId,
+  result: DripResult,
+): Promise<void> {
   const db = await getFaucetDb();
   const col = db.collection<FaucetClaim>(CLAIMS_COLLECTION);
   await col.updateOne(
     { _id: claimId },
-    { $set: { txHash: result.txHash, amount: result.amount, address: result.to } }
+    {
+      $set: {
+        txHash: result.txHash,
+        amount: result.amount,
+        address: result.to,
+      },
+    },
   );
 }
 

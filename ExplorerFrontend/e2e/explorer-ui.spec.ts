@@ -81,9 +81,9 @@ test('horizontal menus support keyboard navigation, active sections, and escape'
   );
   await page.keyboard.press('Escape');
   await expect(blockchain).toBeFocused();
-  await page.getByRole('button', { name: 'Network: QRL Testnet v3 (Private)' }).click();
+  await page.getByRole('button', { name: 'Network: QRL v2.0 RC1 Testnet' }).click();
   const currentNetwork = page.getByRole('menuitem', {
-    name: 'QRL Testnet v3 (Private)',
+    name: 'QRL v2.0 RC1 Testnet',
     exact: true,
   });
   await expect(currentNetwork).toHaveAttribute('aria-current', 'true');

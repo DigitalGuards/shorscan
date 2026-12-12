@@ -888,8 +888,8 @@
             "alt": "ShorScan, the QRL 2.0 blockchain explorer"
           }
         ],
-        "title": "QRL Testnet v3 Faucet | ShorScan",
-        "description": "Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network.",
+        "title": "QRL v2.0 RC1 Testnet Faucet | ShorScan",
+        "description": "Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network.",
         "url": "https://shorscan.com/faucet"
       },
       "twitter": {
@@ -899,8 +899,8 @@
         "images": [
           "/brand/shorscan/og-image.png"
         ],
-        "title": "QRL Testnet v3 Faucet | ShorScan",
-        "description": "Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network."
+        "title": "QRL v2.0 RC1 Testnet Faucet | ShorScan",
+        "description": "Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network."
       },
       "authors": [
         {
@@ -916,8 +916,8 @@
           "follow": true
         }
       },
-      "title": "QRL Testnet v3 Faucet | ShorScan",
-      "description": "Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network: send transactions, deploy contracts, and explore the post-quantum chain.",
+      "title": "QRL v2.0 RC1 Testnet Faucet | ShorScan",
+      "description": "Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network: send transactions, deploy contracts, and explore the post-quantum chain.",
       "alternates": {
         "canonical": "https://shorscan.com/faucet"
       }

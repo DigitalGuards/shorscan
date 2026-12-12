@@ -247,7 +247,7 @@ export default function FaucetClient(): JSX.Element {
         />
       )}
       <div className="flex flex-col items-center justify-center">
-        <h2 className="section-title mb-2">QRL Testnet v3 Faucet</h2>
+        <h2 className="section-title mb-2">QRL v2.0 RC1 Testnet Faucet</h2>
         <p className="text-text-secondary mb-8 text-center max-w-md">
           Get free testnet Quanta to experiment with transactions, contracts, and tooling.
           {status && (

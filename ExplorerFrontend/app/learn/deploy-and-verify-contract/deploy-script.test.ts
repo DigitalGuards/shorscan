@@ -18,7 +18,7 @@ import { TransactionFactory } from '@theqrl/web3-qrl-accounts';
 import { CURRENT_EXPLORER_CHAIN_ID_HEX } from '../../lib/navigation';
 import { deployScript } from './deploy-script';
 
-const PUBLIC_RPC = 'https://qrlwallet.com/api/qrl-rpc/testnet';
+const PUBLIC_RPC = 'https://qrlwallet.com/api/qrl-rpc/rc1';
 const BASE_FEE = BigInt('100000000000');
 const WEB3_DEFAULT_TIP = BigInt('2500000000');
 const ESTIMATED_GAS = BigInt(200000);

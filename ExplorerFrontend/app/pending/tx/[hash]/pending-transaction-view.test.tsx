@@ -23,7 +23,7 @@ const transaction: PendingTransaction = {
   lastSeen: 1789043400,
   accessList: [],
   blockHash: null,
-  chainId: '0x301826',
+  chainId: '0x7e7e',
   publicKey: '',
   transactionIndex: null,
   type: '0x2',

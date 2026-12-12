@@ -5,32 +5,32 @@ import { sharedMetadata } from '../lib/seo/metaData';
 
 export const metadata: Metadata = {
   ...sharedMetadata,
-  title: pageTitle('QRL Testnet v3 Faucet'),
+  title: pageTitle('QRL v2.0 RC1 Testnet Faucet'),
   description:
-    'Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network: send transactions, deploy contracts, and explore the post-quantum chain.',
+    'Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network: send transactions, deploy contracts, and explore the post-quantum chain.',
   alternates: {
     ...sharedMetadata.alternates,
     canonical: canonicalUrl('/faucet'),
   },
   openGraph: {
     ...sharedMetadata.openGraph,
-    title: pageTitle('QRL Testnet v3 Faucet'),
+    title: pageTitle('QRL v2.0 RC1 Testnet Faucet'),
     description:
-      'Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network.',
+      'Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network.',
     url: canonicalUrl('/faucet'),
   },
   twitter: {
     ...sharedMetadata.twitter,
-    title: pageTitle('QRL Testnet v3 Faucet'),
+    title: pageTitle('QRL v2.0 RC1 Testnet Faucet'),
     description:
-      'Claim free QRL Testnet v3 funds to experiment with the Quantum Resistant Ledger network.',
+      'Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network.',
   },
 };
 
 export default function FaucetPage(): JSX.Element {
   return (
     <main aria-labelledby="faucet-heading">
-      <h1 id="faucet-heading" className="sr-only">QRL Testnet v3 Faucet</h1>
+      <h1 id="faucet-heading" className="sr-only">QRL v2.0 RC1 Testnet Faucet</h1>
       <FaucetClient />
     </main>
   );

@@ -1,7 +1,6 @@
 export const translations: Record<'zh' | 'es' | 'ru', Record<string, string>> = {
   zh: {
-    'QRL Testnet v3': 'QRL 测试网 v3',
-    'QRL Testnet v3 (Private)': 'QRL 测试网 v3 (私有)',
+    'QRL v2.0 RC1 Testnet': 'QRL v2.0 RC1 测试网',
     Upcoming: '即将上线',
     Devnet: '开发网',
     'API Docs': 'API 文档',
@@ -209,8 +208,7 @@ export const translations: Record<'zh' | 'es' | 'ru', Record<string, string>> = 
     'your device': '你的设备',
   },
   es: {
-    'QRL Testnet v3': 'Red de pruebas QRL v3',
-    'QRL Testnet v3 (Private)': 'Red de pruebas QRL v3 (Privada)',
+    'QRL v2.0 RC1 Testnet': 'Red de pruebas QRL v2.0 RC1',
     Upcoming: 'Próximamente',
     Devnet: 'Red de desarrollo',
     'API Docs': 'Documentación de la API',
@@ -425,8 +423,7 @@ export const translations: Record<'zh' | 'es' | 'ru', Record<string, string>> = 
     'your device': 'tu dispositivo',
   },
   ru: {
-    'QRL Testnet v3': 'Тестовая сеть QRL v3',
-    'QRL Testnet v3 (Private)': 'Тестовая сеть QRL v3 (частная)',
+    'QRL v2.0 RC1 Testnet': 'Тестовая сеть QRL v2.0 RC1',
     Upcoming: 'Скоро',
     Devnet: 'Девнет',
     'API Docs': 'Документация API',

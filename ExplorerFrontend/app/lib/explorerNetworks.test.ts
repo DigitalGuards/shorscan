@@ -19,22 +19,23 @@ function loadNetwork(value: string | undefined): NavigationConfig {
 }
 
 it.each([
-  [undefined, 'testnet-v3', 'QRL Testnet v3 (Private)'],
-  ['', 'testnet-v3', 'QRL Testnet v3 (Private)'],
-  ['testnet-v2', 'testnet-v3', 'QRL Testnet v3 (Private)'],
-  ['testnet-v3', 'testnet-v3', 'QRL Testnet v3 (Private)'],
+  [undefined, 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
+  ['', 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-v2', 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-v3', 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-rc1', 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
   ['mainnet', 'mainnet', 'QRL Mainnet'],
-  ['unknown-network', 'testnet-v3', 'QRL Testnet v3 (Private)'],
+  ['unknown-network', 'testnet-rc1', 'QRL v2.0 RC1 Testnet'],
 ])('resolves build network %s to %s and its matching display label', (value, id, name) => {
   const config = loadNetwork(value);
   expect(config.CURRENT_EXPLORER_NETWORK).toBe(id);
   expect(config.CURRENT_EXPLORER_NETWORK_NAME).toBe(name);
   expect(config.EXPLORER_NETWORKS).toEqual([
     {
-      id: 'testnet-v3',
-      name: 'QRL Testnet v3 (Private)',
+      id: 'testnet-rc1',
+      name: 'QRL v2.0 RC1 Testnet',
       href: 'https://shorscan.com',
-      status: id === 'testnet-v3' ? 'active' : 'live',
+      status: id === 'testnet-rc1' ? 'active' : 'live',
     },
     {
       id: 'mainnet',

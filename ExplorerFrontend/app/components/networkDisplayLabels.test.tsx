@@ -60,10 +60,10 @@ function renderHeader(network: string): {
 }
 
 it.each([
-  ['testnet-v2', 'en', 'QRL Testnet v3 (Private)', 'QRL Testnet v3 (Private)'],
-  ['testnet-v3', 'en', 'QRL Testnet v3 (Private)', 'QRL Testnet v3 (Private)'],
-  ['testnet-v2', 'es', 'Red de pruebas QRL v3 (Privada)', 'QRL Testnet v3 (Private)'],
-  ['testnet-v3', 'es', 'Red de pruebas QRL v3 (Privada)', 'QRL Testnet v3 (Private)'],
+  ['testnet-v3', 'en', 'QRL v2.0 RC1 Testnet', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-rc1', 'en', 'QRL v2.0 RC1 Testnet', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-v3', 'es', 'Red de pruebas QRL v2.0 RC1', 'QRL v2.0 RC1 Testnet'],
+  ['testnet-rc1', 'es', 'Red de pruebas QRL v2.0 RC1', 'QRL v2.0 RC1 Testnet'],
 ])(
   'renders the %s header and gas network label with %s preferences',
   (network, locale, subtitle, gasName) => {
@@ -74,7 +74,7 @@ it.each([
   }
 );
 
-it.each(['testnet-v2', 'testnet-v3'])('preserves unavailable gas feedback on %s', (network) => {
+it.each(['testnet-v2', 'testnet-v3', 'testnet-rc1'])('preserves unavailable gas feedback on %s', (network) => {
   mockGasUnavailable = true;
   expect(renderHeader(network).gasTitle).toBe('Testnet gas price is temporarily unavailable');
 });

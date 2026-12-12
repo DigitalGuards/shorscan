@@ -129,7 +129,7 @@ export default function Page(): JSX.Element {
         <p>
           The deploy script signs with an ML-DSA-87 account derived from a 34-word mnemonic and
           talks to the public testnet RPC proxy. The QRL 2.0 testnet uses chain ID{' '}
-          <code>3151910</code>, and the script aborts on a mismatch before signing anything.
+          <code>32382</code>, and the script aborts on a mismatch before signing anything.
         </p>
         <p>
           Gas on QRL 2.0 is priced by the EIP-1559 fee market, so the script sends a type 2
