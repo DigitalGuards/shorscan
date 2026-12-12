@@ -5,7 +5,6 @@ import Link from 'next/link';
 import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import config from '../../../../config';
-import Badge from '../../../components/Badge';
 import EmptyState from '../../../components/EmptyState';
 import TimeDisplay from '../../../components/TimeDisplay';
 import { NATIVE_UNIT } from '../../../lib/helpers';
@@ -51,7 +50,7 @@ export default function WithdrawalsPanel({ address, onLoaded }: WithdrawalsPanel
         <div className="p-4 border-b border-border bg-surface">
           <div className="callout-quantum flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <Badge variant="quantum" dot>Beacon Payouts</Badge>
+              <span className="eyebrow text-quantum">Beacon Payouts</span>
               <span className="text-xs sm:text-sm text-text-secondary">
                 {total.toLocaleString('en-US')} automatic consensus withdrawal{total === 1 ? '' : 's'}
               </span>

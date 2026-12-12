@@ -3,6 +3,7 @@ import { BRAND, SITE_NAME } from './lib/site';
 
 import { epochAtTimestamp, type ChainTiming } from './lib/chainTiming';
 import TimeDisplay from './components/TimeDisplay';
+import SmoothSpinner from './components/SmoothSpinner';
 import AddressText from './components/AddressText';
 
 import * as React from 'react';
@@ -344,7 +345,7 @@ function StatBar({
                   {stat.label}
                 </span>
                 {stat.live && stat.value !== null && stat.status === 'ready' && (
-                  <span className="live-dot" aria-hidden="true" />
+                  <SmoothSpinner className="h-3 w-3 text-quantum" />
                 )}
               </div>
               <div>

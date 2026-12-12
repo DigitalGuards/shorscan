@@ -235,8 +235,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
     return (
       <div className="space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/15 text-green-300 text-xs font-mono">
-            <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-surface-2 text-text-primary text-xs font-mono">
             <AddressFingerprint address={account} />
           </span>
           <button

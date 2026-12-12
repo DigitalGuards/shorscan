@@ -9,3 +9,5 @@ export { default as EmptyState } from "./EmptyState";
 export { default as Icons, SearchIcon, DownloadIcon } from "./Icons";
 export { default as QRLIconSvgComponent } from "./QRLIconSvgComponent";
 export { default as SearchBar } from "./SearchBar";
+export { default as SmoothSpinner } from "./SmoothSpinner";
+export { default as StatusIndicator } from "./StatusIndicator";

@@ -1,5 +1,6 @@
 'use client';
 import InterfaceText from '../../components/InterfaceText';
+import StatusIndicator from '../../components/StatusIndicator';
 
 import TimeDisplay from '../../components/TimeDisplay';
 import AddressText from '../../components/AddressText';
@@ -392,22 +393,17 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
               Block #{formatNumberWithCommas(hexToNumber(blockData.number).toString())}
             </h1>
             {blockNum === 0 && <Badge variant="brand">Genesis</Badge>}
-            {liveConfirmations !== null && (
-              <Badge
-                variant={
-                  liveConfirmations === 0
-                    ? 'quantum'
-                    : liveConfirmations >= TERMINAL_CONFIRMATIONS
-                      ? 'success'
-                      : 'neutral'
-                }
-                dot
-              >
-                {liveConfirmations === 0
-                  ? 'Latest'
-                  : `${liveConfirmations.toLocaleString()} confirmation${liveConfirmations === 1 ? '' : 's'}`}
-              </Badge>
-            )}
+            {liveConfirmations !== null &&
+              (liveConfirmations === 0 ? (
+                <StatusIndicator tone="quantum" indicator="spinner">
+                  Latest
+                </StatusIndicator>
+              ) : (
+                <span className="text-xs font-mono text-text-muted tabular-nums">
+                  {liveConfirmations.toLocaleString()} confirmation
+                  {liveConfirmations === 1 ? '' : 's'}
+                </span>
+              ))}
           </div>
           <div className="flex items-center gap-2">
             {blockNum > 0 && (
@@ -591,9 +587,9 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
               >
                 Beacon Consensus Telemetry
               </h2>
-              <Badge variant="quantum" dot>
+              <span className="text-xs font-mono text-text-muted tabular-nums">
                 Slot #{slotTelemetry.slot.toLocaleString('en-US')}
-              </Badge>
+              </span>
               <Link href={`/epoch/${slotTelemetry.epoch}`}>
                 <Badge variant="neutral">Epoch {slotTelemetry.epoch.toLocaleString('en-US')}</Badge>
               </Link>
@@ -688,9 +684,9 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
               >
                 Beacon Withdrawals ({blockWithdrawals.length})
               </h2>
-              <Badge variant="quantum" dot>
+              <span className="text-xs font-mono text-text-secondary tabular-nums">
                 {formatShorToQuanta(totalWithdrawalsShor)} {NATIVE_UNIT}
-              </Badge>
+              </span>
             </div>
           </div>
           <div className="overflow-x-auto">

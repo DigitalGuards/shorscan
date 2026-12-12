@@ -1,19 +1,20 @@
 'use client';
 
-/* Follows the shared badge recipe (see Badge.tsx): status fill at /10,
-   border at /25, status-colored text. */
-const styles: Record<string, string> = {
-  finalized: 'bg-success/10 text-success border-success/25',
-  justified: 'bg-info/10 text-info border-info/25',
-  pending: 'bg-warning/10 text-warning border-warning/25',
-  proposed: 'bg-success/10 text-success border-success/25',
-  missed: 'bg-error/10 text-error border-error/25',
+import StatusIndicator, { type StatusIcon, type StatusTone } from './StatusIndicator';
+
+const STATUS_META: Record<string, { tone: StatusTone; indicator: StatusIcon }> = {
+  finalized: { tone: 'success', indicator: 'check' },
+  justified: { tone: 'info', indicator: 'spinner' },
+  pending: { tone: 'warning', indicator: 'spinner' },
+  proposed: { tone: 'success', indicator: 'check' },
+  missed: { tone: 'error', indicator: 'cross' },
 };
 
-export default function StatusBadge({ status }: { status: string }) {
+export default function StatusBadge({ status }: { status: string }): JSX.Element {
+  const meta = STATUS_META[status] ?? STATUS_META.pending;
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${styles[status] || styles.pending}`}>
+    <StatusIndicator tone={meta.tone} indicator={meta.indicator}>
       {status.charAt(0).toUpperCase() + status.slice(1)}
-    </span>
+    </StatusIndicator>
   );
 }

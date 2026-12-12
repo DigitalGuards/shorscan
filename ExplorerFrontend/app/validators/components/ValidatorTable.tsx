@@ -13,6 +13,7 @@ import {
 } from '../../lib/explorerTelemetry';
 import { setUrlParams, useUrlParam, useUrlIntParam } from '../../lib/use-url-param';
 import Badge from '../../components/Badge';
+import StatusIndicator from '../../components/StatusIndicator';
 
 interface Validator {
   index: string;
@@ -225,10 +226,18 @@ export default function ValidatorTable({ validators, loading, timing = null }: V
       exited: 'neutral',
       slashed: 'error',
     };
+    const indicator =
+      status === 'active'
+        ? 'check'
+        : status === 'pending'
+          ? 'spinner'
+          : status === 'slashed'
+            ? 'cross'
+            : 'none';
     return (
-      <Badge variant={variantMap[status] || 'warning'} dot>
+      <StatusIndicator tone={variantMap[status] || 'warning'} indicator={indicator}>
         {status.charAt(0).toUpperCase() + status.slice(1)}
-      </Badge>
+      </StatusIndicator>
     );
   };
 
