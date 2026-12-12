@@ -4,6 +4,7 @@ import {
   buildGroupedLadder,
   buildLadder,
   calculateBookStats,
+  parseMarketOrderBookResponse,
   PRICE_GROUPINGS,
   type MarketOrderBookResponse,
 } from './orderbook';
@@ -138,6 +139,59 @@ describe('order-book calculations', () => {
     expect(stats.spreadBps).toBeCloseTo(263.1578, 3);
     expect(stats.bidQuantityInBand).toBe(10);
     expect(stats.askQuantityInBand).toBe(15);
+  });
+
+  it('reports signed negative spread for a crossed multi-venue book', () => {
+    const crossed = calculateBookStats({
+      ...fixture,
+      bids: [{ price: '1.705', quantity: '20' }],
+      asks: [{ price: '1.69', quantity: '15' }],
+    });
+    expect(crossed.bestBid).toBe(1.705);
+    expect(crossed.bestAsk).toBe(1.69);
+    expect(crossed.spread).toBeCloseTo(-0.015);
+    expect(crossed.spreadBps).toBeLessThan(0);
+  });
+
+  it('parses multi-venue snapshot metadata and trade venue tags', () => {
+    const parsed = parseMarketOrderBookResponse({
+      ...fixture,
+      venue: 'Aggregated',
+      venueId: 'all',
+      venues: [
+        {
+          id: 'mexc',
+          name: 'MEXC',
+          symbol: 'QRLUSDT',
+          status: 'ok',
+          bestBid: '1.68',
+          bestAsk: '1.69',
+          baseVolume: '40000',
+          quoteVolume: '68000',
+        },
+        {
+          id: 'biconomy',
+          name: 'Biconomy',
+          symbol: 'QRLUSDT',
+          status: 'unavailable',
+        },
+      ],
+      recentTrades: [
+        {
+          id: 'biconomy:1',
+          venue: 'biconomy',
+          price: '1.7',
+          quantity: '10',
+          quoteQuantity: '17',
+          time: 1797084090448,
+          aggressorSide: 'buy',
+        },
+      ],
+    });
+    expect(parsed.venueId).toBe('all');
+    expect(parsed.venues).toHaveLength(2);
+    expect(parsed.venues?.[1].status).toBe('unavailable');
+    expect(parsed.recentTrades[0]?.venue).toBe('biconomy');
   });
 });
 

@@ -362,15 +362,21 @@ function extremeIndex(points: ChartPoint[]): number[] {
   return Math.abs(points[index].value) > 0 ? [index] : [];
 }
 
-export default function FundFlowPanel(): JSX.Element {
+export default function FundFlowPanel({
+  venueId: controlledVenueId,
+}: {
+  venueId?: string;
+} = {}): JSX.Element {
   const [windowId, setWindowId] = useState('1d');
-  const [venueId, setVenueId] = useState<string>('');
+  const [internalVenueId, setInternalVenueId] = useState<string>('');
+  const isVenueControlled = controlledVenueId !== undefined;
+  const venueId = isVenueControlled ? controlledVenueId : internalVenueId;
 
   const query = useQuery<MarketFundFlowResponse>({
     queryKey: ['market-fundflow', venueId || 'default', windowId],
     queryFn: async () => {
       const params = new URLSearchParams({ window: windowId });
-      if (venueId) params.set('venue', venueId);
+      if (venueId && venueId !== 'all') params.set('venue', venueId);
       const response = await axios.get<unknown>(
         `${config.handlerUrl}/market/fundflow?${params.toString()}`,
         { timeout: 12_000 }
@@ -458,6 +464,14 @@ export default function FundFlowPanel(): JSX.Element {
     return [...marks];
   })();
 
+  const constituentNames = data.venues
+    .filter((venue) => venue.id !== 'all')
+    .map((venue) => venue.name);
+  const venueHeading =
+    data.venue.id === 'all' && constituentNames.length > 0
+      ? `${data.venue.name} (${constituentNames.join(', ')})`
+      : data.venue.name;
+
   return (
     <section
       className="card min-w-0 overflow-hidden"
@@ -470,16 +484,16 @@ export default function FundFlowPanel(): JSX.Element {
             Fund flow analysis
           </h2>
           <p className="text-xs text-text-muted mt-0.5">
-            {data.venue.name} {data.venue.symbol} taker buy and sell volume
+            {venueHeading} {data.venue.symbol} taker buy and sell volume
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {data.venues.length > 1 && (
+          {!isVenueControlled && data.venues.length > 1 && (
             <label className="flex items-center gap-2 text-xs text-text-muted">
               <span className="hidden sm:inline">Venue</span>
               <select
                 value={venueId || data.venue.id}
-                onChange={(event) => { setVenueId(event.target.value); }}
+                onChange={(event) => { setInternalVenueId(event.target.value); }}
                 className="rounded-md border border-border bg-surface-2 px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                 aria-label="Trading venue"
               >

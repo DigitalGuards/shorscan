@@ -327,23 +327,58 @@
         "tags": ["Overview & Market"],
         "operationId": "getMarketOrderBook",
         "summary": "Live QRL/USDT order book",
-        "description": "Returns a server-side snapshot of the fixed MEXC QRLUSDT spot market: up to 100 bid levels, 100 ask levels, 100 recent trades, and 24-hour ticker data. Successful snapshots and upstream failures are cached for 3 seconds, limiting MEXC request bursts during rate limits or outages. This public endpoint requires no MEXC API key and accepts no venue, symbol, or upstream URL parameters.",
+        "description": "Returns a server-side QRLUSDT spot market snapshot aggregating MEXC and Biconomy by default, or one configured venue when selected via the venue query parameter. Combines resting bid and ask liquidity at matching prices, merges recent trades newest first, and computes combined 24-hour ticker stats. Successful snapshots and upstream failures are cached for 3 seconds per venue selection. If one exchange fails in aggregated mode, the healthy exchange is returned with per-venue status metadata.",
+        "parameters": [
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "description": "Liquidity source to fetch. Defaults to all (aggregated MEXC and Biconomy).",
+            "schema": { "type": "string", "enum": ["all", "mexc", "biconomy"], "default": "all" }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Normalized MEXC QRLUSDT market snapshot.",
+            "description": "Normalized QRLUSDT market snapshot (aggregated or single venue).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/MarketOrderBook" },
                 "example": {
-                  "venue": "MEXC",
+                  "venue": "Aggregated",
+                  "venueId": "all",
                   "symbol": "QRLUSDT",
                   "fetchedAt": "2026-08-09T12:14:58.123Z",
-                  "lastUpdateId": 905062254,
-                  "bids": [{ "price": "0.75744", "quantity": "2.17" }],
-                  "asks": [{ "price": "0.76112", "quantity": "2.2" }],
+                  "lastUpdateId": 0,
+                  "venues": [
+                    {
+                      "id": "mexc",
+                      "name": "MEXC",
+                      "symbol": "QRLUSDT",
+                      "status": "ok",
+                      "bestBid": "0.75744",
+                      "bestAsk": "0.76112",
+                      "last": "0.76117",
+                      "baseVolume": "16478.3",
+                      "quoteVolume": "12623.92215"
+                    },
+                    {
+                      "id": "biconomy",
+                      "name": "Biconomy",
+                      "symbol": "QRLUSDT",
+                      "status": "ok",
+                      "bestBid": "0.758",
+                      "bestAsk": "0.762",
+                      "last": "0.76",
+                      "baseVolume": "11200",
+                      "quoteVolume": "8512"
+                    }
+                  ],
+                  "bids": [{ "price": "0.758", "quantity": "50" }, { "price": "0.75744", "quantity": "2.17" }],
+                  "asks": [{ "price": "0.76112", "quantity": "2.2" }, { "price": "0.762", "quantity": "40" }],
                   "recentTrades": [
                     {
-                      "id": "synthetic-8aa7a9881988250bd4110726-0",
+                      "id": "mexc:synthetic-8aa7a9881988250bd4110726-0",
+                      "venue": "mexc",
                       "price": "0.76117",
                       "quantity": "11.52",
                       "quoteQuantity": "8.7686784",
@@ -354,21 +389,25 @@
                   "ticker": {
                     "high": "0.80336",
                     "low": "0.7271",
-                    "last": "0.76117",
+                    "last": "0.760696",
                     "change": "-0.00088",
                     "changePercent": "-0.0011",
-                    "baseVolume": "16478.3",
-                    "quoteVolume": "12623.92215"
+                    "baseVolume": "27678.3",
+                    "quoteVolume": "21135.92215"
                   }
                 }
               }
             }
           },
+          "400": {
+            "description": "Unknown venue parameter.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
           "502": {
-            "description": "MEXC returned an invalid response or could not be reached within the request budget.",
+            "description": "All requested venues returned invalid responses or could not be reached within the request budget.",
             "headers": {
               "Retry-After": {
-                "description": "Seconds before ShorScan will attempt another MEXC fetch.",
+                "description": "Seconds before ShorScan will attempt another upstream fetch.",
                 "schema": { "type": "integer", "const": 3 }
               }
             },
@@ -394,8 +433,8 @@
             "name": "venue",
             "in": "query",
             "required": false,
-            "description": "Venue id to roll up. Defaults to the first configured venue.",
-            "schema": { "type": "string", "default": "mexc" }
+            "description": "Venue id to roll up, or all to aggregate every configured venue. Defaults to all when multiple venues are configured.",
+            "schema": { "type": "string", "enum": ["all", "mexc", "biconomy"], "default": "all" }
           },
           {
             "name": "window",
@@ -3565,9 +3604,10 @@
       },
       "MarketTrade": {
         "type": "object",
-        "description": "One recent MEXC public trade. The API synthesizes a stable id when MEXC returns null. aggressorSide is the taker side inferred from isBuyerMaker.",
+        "description": "One recent public spot trade. The API synthesizes a stable id when an exchange returns null. aggressorSide is the taker side.",
         "properties": {
           "id": { "type": "string" },
+          "venue": { "type": "string", "description": "Source venue id (e.g. mexc or biconomy)." },
           "price": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
           "quantity": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
           "quoteQuantity": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
@@ -3577,17 +3617,34 @@
         "required": ["id", "price", "quantity", "quoteQuantity", "time", "aggressorSide"],
         "additionalProperties": false
       },
+      "MarketOrderBookVenueStatus": {
+        "type": "object",
+        "description": "Per-exchange health and summary stats inside an order-book snapshot.",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "symbol": { "type": "string" },
+          "status": { "type": "string", "enum": ["ok", "unavailable"] },
+          "bestBid": { "type": "string" },
+          "bestAsk": { "type": "string" },
+          "last": { "type": "string" },
+          "baseVolume": { "type": "string" },
+          "quoteVolume": { "type": ["string", "null"] }
+        },
+        "required": ["id", "name", "symbol", "status"],
+        "additionalProperties": false
+      },
       "MarketTicker": {
         "type": "object",
-        "description": "Normalized decimal-string fields from MEXC's 24-hour ticker.",
+        "description": "Normalized decimal-string 24-hour ticker stats for one venue or aggregated across venues.",
         "properties": {
           "high": { "type": "string" },
           "low": { "type": "string" },
           "last": { "type": "string" },
           "change": { "type": "string", "description": "Absolute 24-hour price change." },
-          "changePercent": { "type": "string", "description": "MEXC's raw 24-hour change rate. Multiply by 100 for percent units." },
+          "changePercent": { "type": "string", "description": "24-hour fractional change rate. Multiply by 100 for percent units." },
           "baseVolume": { "type": "string", "description": "24-hour QRL volume." },
-          "quoteVolume": { "type": ["string", "null"], "description": "24-hour USDT volume. MEXC can return null." }
+          "quoteVolume": { "type": ["string", "null"], "description": "24-hour USDT volume, or null when unavailable." }
         },
         "required": ["high", "low", "last", "change", "changePercent", "baseVolume", "quoteVolume"],
         "additionalProperties": false
@@ -3595,20 +3652,25 @@
       "MarketOrderBook": {
         "type": "object",
         "properties": {
-          "venue": { "type": "string", "const": "MEXC" },
+          "venue": { "type": "string", "description": "Venue display name (Aggregated, MEXC, or Biconomy)." },
+          "venueId": { "type": "string", "description": "Selected venue key (all, mexc, or biconomy)." },
           "symbol": { "type": "string", "const": "QRLUSDT" },
           "fetchedAt": { "type": "string", "format": "date-time" },
           "lastUpdateId": { "type": "integer", "format": "int64", "minimum": 0 },
+          "venues": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MarketOrderBookVenueStatus" }
+          },
           "bids": {
             "type": "array",
-            "maxItems": 500,
-            "description": "Bid levels in MEXC order, highest price first. Up to 500 per side; QRLUSDT's resting bid book is smaller than that, so this side is usually complete.",
+            "maxItems": 700,
+            "description": "Bid levels sorted highest price first, with matching prices summed across aggregated venues.",
             "items": { "$ref": "#/components/schemas/MarketPriceLevel" }
           },
           "asks": {
             "type": "array",
-            "maxItems": 500,
-            "description": "Ask levels in MEXC order, lowest price first. Up to 500 per side.",
+            "maxItems": 700,
+            "description": "Ask levels sorted lowest price first, with matching prices summed across aggregated venues.",
             "items": { "$ref": "#/components/schemas/MarketPriceLevel" }
           },
           "recentTrades": {

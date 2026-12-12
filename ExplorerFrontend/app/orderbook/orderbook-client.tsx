@@ -22,14 +22,32 @@ import {
   PRICE_GROUPINGS,
   type LadderLevel,
   type MarketOrderBookResponse,
+  type OrderBookVenueStatus,
   type PriceGrouping,
   type MarketSide,
   type MarketTrade,
 } from '../lib/orderbook';
 
 const ROW_OPTIONS = [12, 25, 50] as const;
-const QUERY_KEY = ['market-orderbook', 'QRLUSDT'];
 const STALE_AFTER_MS = 15_000;
+
+const VENUE_OPTIONS = [
+  { id: 'all', label: 'All venues' },
+  { id: 'mexc', label: 'MEXC' },
+  { id: 'biconomy', label: 'Biconomy' },
+] as const;
+
+type SelectedVenue = (typeof VENUE_OPTIONS)[number]['id'];
+
+const VENUE_LABELS: Record<string, string> = {
+  mexc: 'MEXC',
+  biconomy: 'Biconomy',
+};
+
+const EXCHANGE_LINKS = [
+  { id: 'mexc', label: 'MEXC Spot', href: 'https://www.mexc.com/exchange/QRL_USDT' },
+  { id: 'biconomy', label: 'Biconomy Spot', href: 'https://www.biconomy.com/exchange/QRL_USDT' },
+] as const;
 
 const numeric = (value: string | number | null | undefined): number => {
   const parsed = Number(value);
@@ -40,6 +58,16 @@ function formatSignedPercent(fraction: string): string {
   const value = Number(fraction) * 100;
   if (!Number.isFinite(value)) return 'Unavailable';
   return `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
+}
+
+function formatSpreadValue(spread: number): string {
+  if (spread === 0) return '0.00';
+  if (spread < 0) return `-${formatMarketPrice(Math.abs(spread))}`;
+  return formatMarketPrice(spread);
+}
+
+function venueDisplayName(venueId: string): string {
+  return VENUE_LABELS[venueId] ?? venueId.toUpperCase();
 }
 
 function StatCard({
@@ -83,6 +111,49 @@ function StatusBadge({
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {label}
     </span>
+  );
+}
+
+function VenueBreakdownStrip({ venues }: { venues: OrderBookVenueStatus[] }): JSX.Element {
+  return (
+    <div
+      className="mb-4 grid gap-2 sm:grid-cols-2"
+      role="region"
+      aria-label="Exchange liquidity breakdown"
+    >
+      {venues.map((venue) => {
+        const ok = venue.status === 'ok';
+        const bid = numeric(venue.bestBid);
+        const ask = numeric(venue.bestAsk);
+        const vol = numeric(venue.baseVolume);
+        return (
+          <div
+            key={venue.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+          >
+            <span className="inline-flex items-center gap-2 font-medium text-text-primary">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : 'bg-warning'}`}
+                aria-hidden="true"
+              />
+              {venue.name}
+            </span>
+            {ok ? (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-text-muted">
+                <span>
+                  <span className="text-success">{bid > 0 ? formatMarketPrice(bid) : '...'}</span>
+                  {' / '}
+                  <span className="text-error">{ask > 0 ? formatMarketPrice(ask) : '...'}</span>
+                </span>
+                <span>{formatQrlQuantity(vol)} QRL 24h</span>
+              </span>
+            ) : (
+              <span className="text-[11px] text-warning">Feed unavailable</span>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -192,6 +263,7 @@ function DepthLadder({
     asks[asks.length - 1]?.cumulativeQuantity ?? 0,
     1
   );
+  const crossed = spread < 0;
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="order-book-heading">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -224,7 +296,9 @@ function DepthLadder({
             Rows
             <select
               value={rowsPerSide}
-              onChange={(event) => { onRowsChange(Number(event.target.value)); }}
+              onChange={(event) => {
+                onRowsChange(Number(event.target.value));
+              }}
               className="min-h-9 rounded-md border border-border bg-surface-2 px-2 font-mono text-xs text-text-primary focus:border-accent"
               aria-label="Order book rows per side"
             >
@@ -248,11 +322,11 @@ function DepthLadder({
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-y border-border px-4 py-2 text-xs text-text-muted sm:order-first sm:col-span-2 sm:border-t-0">
           <span>
             Spread{' '}
-            <span className="font-mono text-text-primary">
-              {spread === 0 ? '0.00' : formatMarketPrice(spread)} USDT
-            </span>
+            <span className="font-mono text-text-primary">{formatSpreadValue(spread)} USDT</span>
           </span>
-          <span className="font-mono">{spreadBps.toFixed(1)} bps</span>
+          <span className="font-mono">
+            {spreadBps.toFixed(1)} bps{crossed ? ' (crossed)' : ''}
+          </span>
         </div>
         <DepthTable levels={bids} side="buy" maxCumulative={maxCumulative} />
         <DepthTable
@@ -269,8 +343,15 @@ function DepthLadder({
   );
 }
 
-function RecentTrades({ trades }: { trades: MarketTrade[] }): JSX.Element {
+function RecentTrades({
+  trades,
+  showVenue,
+}: {
+  trades: MarketTrade[];
+  showVenue: boolean;
+}): JSX.Element {
   const ordered = [...trades].sort((a, b) => b.time - a.time).slice(0, 20);
+  const colSpan = showVenue ? 5 : 4;
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="recent-trades-heading">
       <div className="border-b border-border px-4 py-3">
@@ -294,6 +375,11 @@ function RecentTrades({ trades }: { trades: MarketTrade[] }): JSX.Element {
               <th scope="col" className="py-2 text-left font-medium">
                 Time
               </th>
+              {showVenue && (
+                <th scope="col" className="px-2 py-2 text-left font-medium">
+                  Venue
+                </th>
+              )}
               <th scope="col" className="px-2 py-2 text-left font-medium">
                 Side
               </th>
@@ -314,6 +400,11 @@ function RecentTrades({ trades }: { trades: MarketTrade[] }): JSX.Element {
                 <td className="whitespace-nowrap py-1.5 text-text-muted">
                   <TimeDisplay timestamp={trade.time / 1000} clockOnly />
                 </td>
+                {showVenue && (
+                  <td className="whitespace-nowrap px-2 py-1.5 font-sans text-[11px] text-text-secondary">
+                    {trade.venue ? venueDisplayName(trade.venue) : '...'}
+                  </td>
+                )}
                 <td
                   className={`px-2 py-1.5 ${trade.aggressorSide === 'buy' ? 'text-success' : 'text-error'}`}
                 >
@@ -329,7 +420,7 @@ function RecentTrades({ trades }: { trades: MarketTrade[] }): JSX.Element {
             ))}
             {ordered.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-text-muted">
+                <td colSpan={colSpan} className="py-8 text-center text-text-muted">
                   No recent trades available.
                 </td>
               </tr>
@@ -342,22 +433,28 @@ function RecentTrades({ trades }: { trades: MarketTrade[] }): JSX.Element {
 }
 
 export default function OrderBookClient(): JSX.Element {
+  const [selectedVenue, setSelectedVenue] = useState<SelectedVenue>('all');
   const [priceGrouping, setPriceGrouping] = useState<PriceGrouping>('0.001');
   const [rowsPerSide, setRowsPerSide] = useState<number>(12);
   const [now, setNow] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(() => { setNow(Date.now()); }, 5_000);
-    return () => { window.clearInterval(timer); };
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 5_000);
+    return () => {
+      window.clearInterval(timer);
+    };
   }, []);
 
   const orderBookQuery = useQuery<MarketOrderBookResponse>({
-    queryKey: QUERY_KEY,
+    queryKey: ['market-orderbook', 'QRLUSDT', selectedVenue],
     queryFn: async ({ signal }) => {
-      const response = await axios.get<unknown>(
-        `${config.handlerUrl}/market/orderbook`,
-        { timeout: 8_000, signal }
-      );
+      const endpoint =
+        selectedVenue === 'all'
+          ? `${config.handlerUrl}/market/orderbook`
+          : `${config.handlerUrl}/market/orderbook?venue=${encodeURIComponent(selectedVenue)}`;
+      const response = await axios.get<unknown>(endpoint, { timeout: 8_000, signal });
       return parseMarketOrderBookResponse(response.data);
     },
     refetchInterval: 3_000,
@@ -380,6 +477,10 @@ export default function OrderBookClient(): JSX.Element {
 
   if (!data || !stats) {
     if (orderBookQuery.isError) {
+      const sourceLabel =
+        selectedVenue === 'all'
+          ? 'MEXC and Biconomy QRL/USDT'
+          : `${venueDisplayName(selectedVenue)} QRL/USDT`;
       return (
         <div className="page-content py-10">
           <div className="card mx-auto max-w-xl p-6 text-center" role="alert">
@@ -387,7 +488,7 @@ export default function OrderBookClient(): JSX.Element {
               Market feed unavailable
             </h2>
             <p className="mt-2 text-sm text-text-secondary">
-              The MEXC QRL/USDT market data could not be loaded.
+              The {sourceLabel} market data could not be loaded.
             </p>
             <button
               type="button"
@@ -408,6 +509,23 @@ export default function OrderBookClient(): JSX.Element {
     !Number.isFinite(snapshotTime) ||
     Math.max(now, orderBookQuery.dataUpdatedAt) - snapshotTime > STALE_AFTER_MS;
 
+  const venues = data.venues ?? [];
+  const isAggregated = selectedVenue === 'all' && venues.length > 1;
+  const unavailableVenues = venues.filter((venue) => venue.status !== 'ok');
+  const healthyVenues = venues.filter((venue) => venue.status === 'ok');
+  const showTradeVenue =
+    selectedVenue === 'all' && data.recentTrades.some((trade) => Boolean(trade.venue));
+
+  const subtitle =
+    selectedVenue === 'all'
+      ? 'Aggregated spot order book, recent trades and fund flow across MEXC and Biconomy'
+      : `${venueDisplayName(selectedVenue)} spot order book, recent trades and fund flow`;
+
+  const marketScopeNote =
+    selectedVenue === 'all'
+      ? 'Market data aggregates the MEXC and Biconomy QRL/USDT spot markets.'
+      : `Market data covers the ${venueDisplayName(selectedVenue)} QRL/USDT spot market.`;
+
   return (
     <div className="page-content py-4 sm:py-6 lg:py-8">
       <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -420,19 +538,46 @@ export default function OrderBookClient(): JSX.Element {
               stale={stale}
             />
           </div>
-          <p className="mt-2 text-sm text-text-secondary">
-            Spot order book, recent trades and fund flow
-          </p>
+          <p className="mt-2 text-sm text-text-secondary">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <a
-            href="https://www.mexc.com/exchange/QRL_USDT"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 text-accent hover:text-accent-hover"
+          <div
+            className="flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-surface p-0.5"
+            role="group"
+            aria-label="Liquidity source"
           >
-            MEXC Spot <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+            {VENUE_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => {
+                  setSelectedVenue(option.id);
+                }}
+                aria-pressed={option.id === selectedVenue}
+                className={`min-h-9 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  option.id === selectedVenue
+                    ? 'bg-surface-3 text-text-primary'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {EXCHANGE_LINKS.map((exchange) => (
+              <a
+                key={exchange.id}
+                href={exchange.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 text-accent hover:text-accent-hover"
+              >
+                {exchange.label}{' '}
+                <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -442,6 +587,26 @@ export default function OrderBookClient(): JSX.Element {
           role="status"
         >
           <span>Market data is delayed. Showing the last available snapshot.</span>
+          <button
+            type="button"
+            onClick={() => void orderBookQuery.refetch()}
+            disabled={orderBookQuery.isFetching}
+            className="min-h-9 rounded border border-warning/40 px-3 py-1 font-medium disabled:opacity-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {unavailableVenues.length > 0 && healthyVenues.length > 0 && (
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
+          role="status"
+        >
+          <span>
+            {unavailableVenues.map((v) => v.name).join(', ')} feed temporarily unavailable. Showing{' '}
+            {healthyVenues.map((v) => v.name).join(', ')} data only.
+          </span>
           <button
             type="button"
             onClick={() => void orderBookQuery.refetch()}
@@ -472,6 +637,8 @@ export default function OrderBookClient(): JSX.Element {
         />
       </section>
 
+      {isAggregated && <VenueBreakdownStrip venues={venues} />}
+
       <div className="mb-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-text-muted">
         <span>
           Best bid{' '}
@@ -500,16 +667,16 @@ export default function OrderBookClient(): JSX.Element {
           spread={stats.spread}
           spreadBps={stats.spreadBps}
         />
-        <RecentTrades trades={data.recentTrades} />
+        <RecentTrades trades={data.recentTrades} showVenue={showTradeVenue} />
       </div>
 
       <div className="mt-6">
-        <FundFlowPanel />
+        <FundFlowPanel venueId={selectedVenue} />
       </div>
       <aside className="mt-6 text-xs leading-relaxed text-text-muted">
-        Market data covers the MEXC QRL/USDT spot market. Displayed orders can change or be
-        cancelled before execution. Fund-flow analysis measures collected trades at this venue; it
-        does not measure exchange deposits, withdrawals or network activity.
+        {marketScopeNote} Displayed orders can change or be cancelled before execution. Fund-flow
+        analysis measures collected trades at the selected venues; deposits, withdrawals and
+        on-chain activity are excluded.
       </aside>
     </div>
   );

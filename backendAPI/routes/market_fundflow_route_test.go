@@ -36,7 +36,7 @@ func (s stubFundFlowVenue) FetchTrades(context.Context) ([]marketdata.Trade, err
 type stubFundFlowStore struct {
 	mu          sync.Mutex
 	calls       int
-	venuesAsked []string
+	venuesAsked [][]string
 	windowSpans []time.Duration
 	steps       []time.Duration
 	buckets     []models.MarketFlowBucket
@@ -50,7 +50,7 @@ type stubFundFlowStore struct {
 
 type fundFlowStoreQuery struct {
 	method   string
-	venue    string
+	venues   []string
 	from     time.Time
 	to       time.Time
 	step     time.Duration
@@ -58,41 +58,42 @@ type fundFlowStoreQuery struct {
 	deadline time.Time
 }
 
-func (s *stubFundFlowStore) recordQuery(ctx context.Context, method, venue string, from, to time.Time, step time.Duration) error {
+func (s *stubFundFlowStore) recordQuery(ctx context.Context, method string, venues []string, from, to time.Time, step time.Duration) error {
 	deadline, _ := ctx.Deadline()
-	s.queries = append(s.queries, fundFlowStoreQuery{method, venue, from, to, step, ctx, deadline})
+	copied := append([]string(nil), venues...)
+	s.queries = append(s.queries, fundFlowStoreQuery{method, copied, from, to, step, ctx, deadline})
 	if s.failAt == "" || s.failAt == method {
 		return s.err
 	}
 	return nil
 }
 
-func (s *stubFundFlowStore) Buckets(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowBucket, error) {
+func (s *stubFundFlowStore) Buckets(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowBucket, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls++
-	s.venuesAsked = append(s.venuesAsked, venue)
+	s.venuesAsked = append(s.venuesAsked, append([]string(nil), venues...))
 	s.windowSpans = append(s.windowSpans, to.Sub(from))
-	return s.buckets, s.recordQuery(ctx, "buckets", venue, from, to, 0)
+	return s.buckets, s.recordQuery(ctx, "buckets", venues, from, to, 0)
 }
 
-func (s *stubFundFlowStore) Series(ctx context.Context, venue string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error) {
+func (s *stubFundFlowStore) Series(ctx context.Context, venues []string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.steps = append(s.steps, step)
-	return s.series, s.recordQuery(ctx, "series", venue, from, to, step)
+	return s.series, s.recordQuery(ctx, "series", venues, from, to, step)
 }
 
-func (s *stubFundFlowStore) Daily(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowPoint, error) {
+func (s *stubFundFlowStore) Daily(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowPoint, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.daily, s.recordQuery(ctx, "daily", venue, from, to, 0)
+	return s.daily, s.recordQuery(ctx, "daily", venues, from, to, 0)
 }
 
-func (s *stubFundFlowStore) Coverage(ctx context.Context, venue string, from time.Time) (models.MarketFlowCoverage, error) {
+func (s *stubFundFlowStore) Coverage(ctx context.Context, venues []string, from time.Time) (models.MarketFlowCoverage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.coverage, s.recordQuery(ctx, "coverage", venue, from, time.Time{}, 0)
+	return s.coverage, s.recordQuery(ctx, "coverage", venues, from, time.Time{}, 0)
 }
 
 func (s *stubFundFlowStore) callCount() int {
@@ -171,13 +172,16 @@ func TestMarketFundFlowDefaultsAndAdvertisesItsOptions(t *testing.T) {
 	if got.Window != defaultFundFlowWindow {
 		t.Errorf("window = %q, want the default %q", got.Window, defaultFundFlowWindow)
 	}
-	if got.Venue.ID != "mexc" {
-		t.Errorf("venue = %q, want the registry default", got.Venue.ID)
+	if got.Venue.ID != marketdata.AllVenueID {
+		t.Errorf("venue = %q, want aggregated default %q", got.Venue.ID, marketdata.AllVenueID)
 	}
 	// The UI decides whether to render a venue switcher from this list, so
-	// every configured venue has to appear even when one is selected.
-	if len(got.Venues) != 2 {
-		t.Errorf("venues = %d, want 2", len(got.Venues))
+	// every configured venue plus the aggregated "all" option has to appear.
+	if len(got.Venues) != 3 || got.Venues[0].ID != marketdata.AllVenueID {
+		t.Errorf("venues = %#v, want [all, mexc, kraken]", got.Venues)
+	}
+	if len(store.venuesAsked) == 0 || !reflect.DeepEqual(store.venuesAsked[0], []string{"mexc", "kraken"}) {
+		t.Errorf("store queried %v, want all registered venues", store.venuesAsked)
 	}
 	if len(got.Windows) != len(fundFlowWindows) {
 		t.Errorf("windows = %d, want %d", len(got.Windows), len(fundFlowWindows))
@@ -209,7 +213,7 @@ func TestMarketFundFlowAppliesTheRequestedWindowAndVenue(t *testing.T) {
 	if got.Venue.ID != "kraken" || got.Window != "15m" {
 		t.Errorf("venue/window = %q/%q, want kraken/15m", got.Venue.ID, got.Window)
 	}
-	if len(store.venuesAsked) == 0 || store.venuesAsked[0] != "kraken" {
+	if len(store.venuesAsked) == 0 || !reflect.DeepEqual(store.venuesAsked[0], []string{"kraken"}) {
 		t.Errorf("store queried %v, want the requested venue", store.venuesAsked)
 	}
 	if len(store.windowSpans) == 0 || store.windowSpans[0] != 15*time.Minute {
@@ -421,8 +425,8 @@ func TestMarketFundFlowWindowRangesAndQueryBudget(t *testing.T) {
 				t.Fatalf("queries = %d, want the same four reads for every window", len(store.queries))
 			}
 			for index, query := range store.queries {
-				if query.venue != "kraken" {
-					t.Errorf("query %d venue = %q, want kraken", index, query.venue)
+				if !reflect.DeepEqual(query.venues, []string{"kraken"}) {
+					t.Errorf("query %d venues = %v, want [kraken]", index, query.venues)
 				}
 				if query.context != store.queries[0].context || !query.deadline.Equal(store.queries[0].deadline) {
 					t.Errorf("query %d must share the single computation context and deadline", index)

@@ -1897,7 +1897,7 @@
           }
         ],
         "title": "QRL Order Book | ShorScan",
-        "description": "MEXC QRL/USDT market depth, recent trades and fund flow.",
+        "description": "Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow.",
         "url": "https://shorscan.com/orderbook"
       },
       "twitter": {
@@ -1908,7 +1908,7 @@
           "/brand/shorscan/og-image.png"
         ],
         "title": "QRL Order Book | ShorScan",
-        "description": "MEXC QRL/USDT market depth, recent trades and fund flow."
+        "description": "Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow."
       },
       "authors": [
         {
@@ -1925,7 +1925,7 @@
         }
       },
       "title": "QRL Order Book | ShorScan",
-      "description": "Live MEXC QRL/USDT spot order book, recent trades and fund-flow analysis.",
+      "description": "Live aggregated MEXC and Biconomy QRL/USDT spot order book, recent trades and fund-flow analysis.",
       "alternates": {
         "canonical": "https://shorscan.com/orderbook"
       }
@@ -3179,7 +3179,7 @@
           {
             "@type": "WebPage",
             "name": "QRL Order Book",
-            "description": "MEXC QRL/USDT market depth, recent trades and fund flow",
+            "description": "Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow",
             "url": "https://shorscan.com/orderbook"
           },
           {
@@ -3390,5 +3390,5 @@
     "background_color": "#0b0d13"
   },
   "securityTxt": "# shorscan.com security contact, per RFC 9116.\n# Provided by DigitalGuards (KvK 91987482).\n\nContact: mailto:security@digitalguards.nl\nEncryption: https://shorscan.com/pgp-key.txt\n# PGP key fingerprint: EAE7 9D7C 2805 9C17 4870  13CB BE48 C074 FFF0 495D\nExpires: 2027-07-12T00:00:00.000Z\nPreferred-Languages: en, nl\nCanonical: https://shorscan.com/.well-known/security.txt\nPolicy: https://qrlwallet.com/security\n",
-  "openapiSha256": "fef9c5345d013bc9bf8d0add55e30df4a3873f37f15ed812caa6e1a5da432abb"
+  "openapiSha256": "a2d4ad16b9c5a6c58fa361a6ee50a510890b66cbaadb708810569a7163840f01"
 }

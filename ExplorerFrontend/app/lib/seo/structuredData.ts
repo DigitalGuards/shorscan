@@ -167,7 +167,8 @@ export const structuredData = {
         {
           '@type': 'WebPage',
           name: 'QRL Order Book',
-          description: 'MEXC QRL/USDT market depth, recent trades and fund flow',
+          description:
+            'Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow',
           url: siteUrl('/orderbook'),
         },
         {
