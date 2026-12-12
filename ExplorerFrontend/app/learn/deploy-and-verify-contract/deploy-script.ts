@@ -5,7 +5,7 @@ const { MLDSA87 } = require('@theqrl/wallet.js');
 const { abi, bytecode } = require('./Counter.json');
 
 const web3 = new Web3(new Web3.providers.HttpProvider(
-  'https://qrlwallet.com/api/qrl-rpc/testnet',
+  'https://qrlwallet.com/api/qrl-rpc/rc1',
 ));
 
 // A 34-word test mnemonic. Never hardcode one; never reuse a real wallet.
