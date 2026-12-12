@@ -6,7 +6,8 @@ import OrderBookClient from './orderbook-client';
 export const metadata: Metadata = {
   ...sharedMetadata,
   title: pageTitle('QRL Order Book'),
-  description: 'Live MEXC QRL/USDT spot order book, recent trades and fund-flow analysis.',
+  description:
+    'Live aggregated MEXC and Biconomy QRL/USDT spot order book, recent trades and fund-flow analysis.',
   alternates: {
     ...sharedMetadata.alternates,
     canonical: canonicalUrl('/orderbook'),
@@ -14,13 +15,13 @@ export const metadata: Metadata = {
   openGraph: {
     ...sharedMetadata.openGraph,
     title: pageTitle('QRL Order Book'),
-    description: 'MEXC QRL/USDT market depth, recent trades and fund flow.',
+    description: 'Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow.',
     url: canonicalUrl('/orderbook'),
   },
   twitter: {
     ...sharedMetadata.twitter,
     title: pageTitle('QRL Order Book'),
-    description: 'MEXC QRL/USDT market depth, recent trades and fund flow.',
+    description: 'Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow.',
   },
 };
 

@@ -136,4 +136,23 @@ describe('fund flow analysis', () => {
     };
     expect(renderToStaticMarkup(<FundFlowPanel />)).toContain('Daily net buy volume, last 1 days');
   });
+
+  it('lists constituent exchanges for aggregated fund flow and hides duplicate selector when controlled', () => {
+    mockQueryState.data = {
+      ...data,
+      venue: { id: 'all', name: 'All venues', symbol: 'QRLUSDT', quoteAsset: 'USDT' },
+      venues: [
+        { id: 'all', name: 'All venues', symbol: 'QRLUSDT', quoteAsset: 'USDT' },
+        { id: 'mexc', name: 'MEXC', symbol: 'QRLUSDT', quoteAsset: 'USDT' },
+        { id: 'biconomy', name: 'Biconomy', symbol: 'QRLUSDT', quoteAsset: 'USDT' },
+      ],
+    };
+    const standalone = renderToStaticMarkup(<FundFlowPanel />);
+    expect(standalone).toContain('All venues (MEXC, Biconomy) QRLUSDT taker buy and sell volume');
+    expect(standalone).toContain('aria-label="Trading venue"');
+
+    const controlled = renderToStaticMarkup(<FundFlowPanel venueId="all" />);
+    expect(controlled).toContain('All venues (MEXC, Biconomy) QRLUSDT taker buy and sell volume');
+    expect(controlled).not.toContain('aria-label="Trading venue"');
+  });
 });

@@ -65,28 +65,28 @@ func fundFlowWindowIDs() []string {
 // fundFlowStore is the read seam over stored trades, so the handler can be
 // exercised without Mongo.
 type fundFlowStore interface {
-	Buckets(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowBucket, error)
-	Series(ctx context.Context, venue string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error)
-	Daily(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowPoint, error)
-	Coverage(ctx context.Context, venue string, windowStart time.Time) (models.MarketFlowCoverage, error)
+	Buckets(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowBucket, error)
+	Series(ctx context.Context, venues []string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error)
+	Daily(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowPoint, error)
+	Coverage(ctx context.Context, venues []string, windowStart time.Time) (models.MarketFlowCoverage, error)
 }
 
 type mongoFundFlowStore struct{}
 
-func (mongoFundFlowStore) Buckets(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowBucket, error) {
-	return db.MarketFlowBuckets(ctx, venue, from, to)
+func (mongoFundFlowStore) Buckets(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowBucket, error) {
+	return db.MarketFlowBuckets(ctx, venues, from, to)
 }
 
-func (mongoFundFlowStore) Series(ctx context.Context, venue string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error) {
-	return db.MarketFlowSeries(ctx, venue, from, to, step)
+func (mongoFundFlowStore) Series(ctx context.Context, venues []string, from, to time.Time, step time.Duration) ([]models.MarketFlowPoint, error) {
+	return db.MarketFlowSeries(ctx, venues, from, to, step)
 }
 
-func (mongoFundFlowStore) Daily(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowPoint, error) {
-	return db.MarketFlowDaily(ctx, venue, from, to)
+func (mongoFundFlowStore) Daily(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowPoint, error) {
+	return db.MarketFlowDaily(ctx, venues, from, to)
 }
 
-func (mongoFundFlowStore) Coverage(ctx context.Context, venue string, windowStart time.Time) (models.MarketFlowCoverage, error) {
-	return db.MarketFlowCoverage(ctx, venue, windowStart)
+func (mongoFundFlowStore) Coverage(ctx context.Context, venues []string, windowStart time.Time) (models.MarketFlowCoverage, error) {
+	return db.MarketFlowCoverage(ctx, venues, windowStart)
 }
 
 type marketVenueInfo struct {
@@ -135,6 +135,69 @@ func venueInfo(venue marketdata.Venue) marketVenueInfo {
 	}
 }
 
+func allVenueInfo(registry *marketdata.Registry) marketVenueInfo {
+	first := registry.Default()
+	return marketVenueInfo{
+		ID:         marketdata.AllVenueID,
+		Name:       "All venues",
+		Symbol:     first.Symbol(),
+		QuoteAsset: first.QuoteAsset(),
+	}
+}
+
+type fundFlowSelection struct {
+	info       marketVenueInfo
+	venueIDs   []string
+	thresholds marketdata.SizeThresholds
+}
+
+func resolveFundFlowSelection(registry *marketdata.Registry, requested string) (fundFlowSelection, bool) {
+	allVenues := registry.All()
+	multiVenue := len(allVenues) > 1
+
+	if requested == "" {
+		if multiVenue {
+			ids := make([]string, 0, len(allVenues))
+			for _, v := range allVenues {
+				ids = append(ids, v.ID())
+			}
+			return fundFlowSelection{
+				info:       allVenueInfo(registry),
+				venueIDs:   ids,
+				thresholds: registry.Default().SizeThresholds(),
+			}, true
+		}
+		v := registry.Default()
+		return fundFlowSelection{
+			info:       venueInfo(v),
+			venueIDs:   []string{v.ID()},
+			thresholds: v.SizeThresholds(),
+		}, true
+	}
+
+	if requested == marketdata.AllVenueID && multiVenue {
+		ids := make([]string, 0, len(allVenues))
+		for _, v := range allVenues {
+			ids = append(ids, v.ID())
+		}
+		return fundFlowSelection{
+			info:       allVenueInfo(registry),
+			venueIDs:   ids,
+			thresholds: registry.Default().SizeThresholds(),
+		}, true
+	}
+
+	resolved, ok := registry.ByID(requested)
+	if !ok {
+		return fundFlowSelection{}, false
+	}
+	return fundFlowSelection{
+		info:       venueInfo(resolved),
+		venueIDs:   []string{resolved.ID()},
+		thresholds: resolved.SizeThresholds(),
+	}, true
+}
+
 // handleMarketFundFlow serves GET /market/fundflow.
 func handleMarketFundFlow(c *gin.Context) {
 	newMarketFundFlowHandler(venueRegistry, mongoFundFlowStore{}, routeCache)(c)
@@ -146,16 +209,16 @@ func newMarketFundFlowHandler(
 	responseCache *cache.TTLCache,
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		venue := registry.Default()
-		if requested := c.Query("venue"); requested != "" {
-			resolved, ok := registry.ByID(requested)
-			if !ok {
-				c.JSON(http.StatusBadRequest, gin.H{
-					"error": "unknown venue; expected one of " + strings.Join(registry.IDs(), ", "),
-				})
-				return
+		selection, ok := resolveFundFlowSelection(registry, strings.TrimSpace(c.Query("venue")))
+		if !ok {
+			expected := registry.IDs()
+			if len(registry.All()) > 1 {
+				expected = append([]string{marketdata.AllVenueID}, expected...)
 			}
-			venue = resolved
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "unknown venue; expected one of " + strings.Join(expected, ", "),
+			})
+			return
 		}
 
 		windowID := c.Query("window")
@@ -170,20 +233,20 @@ func newMarketFundFlowHandler(
 			return
 		}
 
-		key := "market:fundflow:" + venue.ID() + ":" + window.ID
+		key := "market:fundflow:" + selection.info.ID + ":" + window.ID
 		value, err := responseCache.GetOrComputeContext(
 			c.Request.Context(),
 			key,
 			marketFundFlowCacheTTL,
 			func() (interface{}, error) {
-				return buildFundFlowResponse(registry, store, venue, window)
+				return buildFundFlowResponse(registry, store, selection, window)
 			},
 		)
 		if err != nil {
 			if c.Request.Context().Err() != nil {
 				return
 			}
-			log.Printf("market fund flow (%s/%s): %v", venue.ID(), window.ID, err)
+			log.Printf("market fund flow (%s/%s): %v", selection.info.ID, window.ID, err)
 			respondInternal(c)
 			return
 		}
@@ -200,7 +263,7 @@ func newMarketFundFlowHandler(
 func buildFundFlowResponse(
 	registry *marketdata.Registry,
 	store fundFlowStore,
-	venue marketdata.Venue,
+	selection fundFlowSelection,
 	window fundFlowWindow,
 ) (marketFundFlowResponse, error) {
 	// The rollup reads stored rows only, so it uses its own budget rather
@@ -213,31 +276,34 @@ func buildFundFlowResponse(
 	start := end.Add(-window.Duration)
 	dailyStart := end.Truncate(24*time.Hour).AddDate(0, 0, -(window.DailyDays - 1))
 
-	buckets, err := store.Buckets(ctx, venue.ID(), start, end)
+	buckets, err := store.Buckets(ctx, selection.venueIDs, start, end)
 	if err != nil {
 		return marketFundFlowResponse{}, err
 	}
-	series, err := store.Series(ctx, venue.ID(), start, end, window.Step)
+	series, err := store.Series(ctx, selection.venueIDs, start, end, window.Step)
 	if err != nil {
 		return marketFundFlowResponse{}, err
 	}
-	daily, err := store.Daily(ctx, venue.ID(), dailyStart, end)
+	daily, err := store.Daily(ctx, selection.venueIDs, dailyStart, end)
 	if err != nil {
 		return marketFundFlowResponse{}, err
 	}
-	coverage, err := store.Coverage(ctx, venue.ID(), start)
+	coverage, err := store.Coverage(ctx, selection.venueIDs, start)
 	if err != nil {
 		return marketFundFlowResponse{}, err
 	}
 
-	venues := make([]marketVenueInfo, 0, len(registry.All()))
-	for _, known := range registry.All() {
+	allVenues := registry.All()
+	venues := make([]marketVenueInfo, 0, len(allVenues)+1)
+	if len(allVenues) > 1 {
+		venues = append(venues, allVenueInfo(registry))
+	}
+	for _, known := range allVenues {
 		venues = append(venues, venueInfo(known))
 	}
 
-	thresholds := venue.SizeThresholds()
 	return marketFundFlowResponse{
-		Venue:        venueInfo(venue),
+		Venue:        selection.info,
 		Venues:       venues,
 		Window:       window.ID,
 		Windows:      fundFlowWindowIDs(),
@@ -248,9 +314,9 @@ func buildFundFlowResponse(
 		DailyStart:   dailyStart.UnixMilli(),
 		DailyEnd:     end.UnixMilli(),
 		Bands: marketSizeBands{
-			MediumFrom: thresholds.Medium,
-			LargeFrom:  thresholds.Large,
-			QuoteAsset: venue.QuoteAsset(),
+			MediumFrom: selection.thresholds.Medium,
+			LargeFrom:  selection.thresholds.Large,
+			QuoteAsset: selection.info.QuoteAsset,
 		},
 		Buckets:  buckets,
 		Totals:   sumFlowBuckets(buckets),

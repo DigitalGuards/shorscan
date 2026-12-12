@@ -6,20 +6,17 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
 const (
-	marketOrderBookCacheKey = "market:orderbook"
-	marketOrderBookCacheTTL = 3 * time.Second
-	marketRequestTimeout    = 5 * time.Second
+	marketOrderBookCachePrefix = "market:orderbook:"
+	marketOrderBookCacheTTL    = 3 * time.Second
+	marketRequestTimeout       = 5 * time.Second
 )
-
-type orderBookFetcher interface {
-	FetchOrderBook(context.Context) (marketdata.OrderBookSnapshot, error)
-}
 
 type marketOrderBookCacheResult struct {
 	snapshot marketdata.OrderBookSnapshot
@@ -40,30 +37,94 @@ func mustVenueRegistry() *marketdata.Registry {
 	return registry
 }
 
-var defaultOrderBookFetcher orderBookFetcher = venueRegistry.Default()
-
 // handleMarketOrderBook serves GET /market/orderbook for the fixed QRLUSDT
-// spot market. No request parameter can change the venue, symbol, or upstream.
+// spot market across configured liquidity venues. An optional venue query
+// parameter selects "all" (the default when multiple venues are configured)
+// or one configured venue id; no parameter can choose an upstream URL or symbol.
 func handleMarketOrderBook(c *gin.Context) {
-	newMarketOrderBookHandler(defaultOrderBookFetcher, routeCache)(c)
+	newMarketOrderBookHandler(venueRegistry, routeCache)(c)
 }
 
-func newMarketOrderBookHandler(fetcher orderBookFetcher, responseCache *cache.TTLCache) gin.HandlerFunc {
+func newMarketOrderBookHandler(registry *marketdata.Registry, responseCache *cache.TTLCache) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		allVenues := registry.All()
+		multiVenue := len(allVenues) > 1
+		requested := strings.TrimSpace(c.Query("venue"))
+
+		var (
+			cacheKey   string
+			single     marketdata.Venue
+			aggregated bool
+		)
+
+		switch {
+		case requested == "":
+			if multiVenue {
+				aggregated = true
+				cacheKey = marketOrderBookCachePrefix + marketdata.AllVenueID
+			} else {
+				single = registry.Default()
+				cacheKey = marketOrderBookCachePrefix + single.ID()
+			}
+		case requested == marketdata.AllVenueID:
+			if multiVenue {
+				aggregated = true
+				cacheKey = marketOrderBookCachePrefix + marketdata.AllVenueID
+			} else {
+				single = registry.Default()
+				cacheKey = marketOrderBookCachePrefix + single.ID()
+			}
+		default:
+			resolved, ok := registry.ByID(requested)
+			if !ok {
+				expected := registry.IDs()
+				if multiVenue {
+					expected = append([]string{marketdata.AllVenueID}, expected...)
+				}
+				c.JSON(http.StatusBadRequest, gin.H{
+					"error": "unknown venue; expected one of " + strings.Join(expected, ", "),
+				})
+				return
+			}
+			single = resolved
+			cacheKey = marketOrderBookCachePrefix + single.ID()
+		}
+
 		value, err := responseCache.GetOrComputeContext(
 			c.Request.Context(),
-			marketOrderBookCacheKey,
+			cacheKey,
 			marketOrderBookCacheTTL,
 			func() (interface{}, error) {
 				fillCtx, cancel := context.WithTimeout(context.Background(), marketRequestTimeout)
 				defer cancel()
-				snapshot, fetchErr := fetcher.FetchOrderBook(fillCtx)
+
+				if aggregated {
+					snapshot, venueErrs, fetchErr := marketdata.AggregateOrderBooks(fillCtx, allVenues)
+					for _, ve := range venueErrs {
+						log.Printf("market-data fetch failed for venue %s: %v", ve.VenueID, ve.Err)
+					}
+					if fetchErr != nil {
+						log.Printf("aggregated QRLUSDT market-data fetch failed: %v", fetchErr)
+					}
+					return marketOrderBookCacheResult{snapshot: snapshot, fetchErr: fetchErr}, nil
+				}
+
+				snapshot, fetchErr := single.FetchOrderBook(fillCtx)
 				if fetchErr != nil {
-					log.Printf("MEXC QRLUSDT market-data fetch failed: %v", fetchErr)
+					log.Printf("%s QRLUSDT market-data fetch failed: %v", single.Name(), fetchErr)
+				} else {
+					if snapshot.VenueID == "" {
+						snapshot.VenueID = single.ID()
+					}
+					if len(snapshot.Venues) == 0 {
+						snapshot.Venues = []marketdata.OrderBookVenueStatus{
+							marketdata.SingleVenueStatus(single, snapshot),
+						}
+					}
 				}
 				// Store failures as values for the same short TTL. This prevents a
-				// fast MEXC 429 or 5xx response from triggering a new three-request
-				// upstream burst for every sequential visitor.
+				// fast upstream 429 or 5xx response from triggering a new request
+				// burst for every sequential visitor.
 				return marketOrderBookCacheResult{snapshot: snapshot, fetchErr: fetchErr}, nil
 			},
 		)

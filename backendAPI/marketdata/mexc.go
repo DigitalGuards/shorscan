@@ -77,9 +77,10 @@ type PriceLevel struct {
 }
 
 // Trade is one recent public trade. Time is a Unix timestamp in milliseconds.
-// AggressorSide describes the taker side inferred from MEXC's isBuyerMaker flag.
+// AggressorSide describes the taker side (buy or sell).
 type Trade struct {
 	ID            string `json:"id"`
+	Venue         string `json:"venue,omitempty"`
 	Price         string `json:"price"`
 	Quantity      string `json:"quantity"`
 	QuoteQuantity string `json:"quoteQuantity"`
@@ -88,7 +89,7 @@ type Trade struct {
 }
 
 // Ticker contains the 24-hour fields needed by the order-book visualization.
-// QuoteVolume is nullable because MEXC documents and occasionally returns null.
+// QuoteVolume is nullable because an exchange may omit or return null.
 type Ticker struct {
 	High          string  `json:"high"`
 	Low           string  `json:"low"`
@@ -99,16 +100,31 @@ type Ticker struct {
 	QuoteVolume   *string `json:"quoteVolume"`
 }
 
-// OrderBookSnapshot is the fixed QRLUSDT market snapshot exposed by the API.
+// OrderBookVenueStatus summarizes one constituent venue inside a snapshot.
+type OrderBookVenueStatus struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Symbol      string  `json:"symbol"`
+	Status      string  `json:"status"`
+	BestBid     *string `json:"bestBid,omitempty"`
+	BestAsk     *string `json:"bestAsk,omitempty"`
+	Last        *string `json:"last,omitempty"`
+	BaseVolume  *string `json:"baseVolume,omitempty"`
+	QuoteVolume *string `json:"quoteVolume,omitempty"`
+}
+
+// OrderBookSnapshot is the normalized QRLUSDT market snapshot exposed by the API.
 type OrderBookSnapshot struct {
-	Venue        string       `json:"venue"`
-	Symbol       string       `json:"symbol"`
-	FetchedAt    time.Time    `json:"fetchedAt"`
-	LastUpdateID uint64       `json:"lastUpdateId"`
-	Bids         []PriceLevel `json:"bids"`
-	Asks         []PriceLevel `json:"asks"`
-	RecentTrades []Trade      `json:"recentTrades"`
-	Ticker       Ticker       `json:"ticker"`
+	Venue        string                 `json:"venue"`
+	VenueID      string                 `json:"venueId,omitempty"`
+	Symbol       string                 `json:"symbol"`
+	FetchedAt    time.Time              `json:"fetchedAt"`
+	LastUpdateID uint64                 `json:"lastUpdateId"`
+	Venues       []OrderBookVenueStatus `json:"venues,omitempty"`
+	Bids         []PriceLevel           `json:"bids"`
+	Asks         []PriceLevel           `json:"asks"`
+	RecentTrades []Trade                `json:"recentTrades"`
+	Ticker       Ticker                 `json:"ticker"`
 }
 
 // MEXCClient fetches the three fixed public MEXC endpoints used by the route.
@@ -151,13 +167,21 @@ func NewBoundedHTTPClient() *http.Client {
 // client is shallow-copied so redirect rejection can be enforced without
 // mutating the caller's client. Pass nil to use the bounded production client.
 func NewMEXCClient(baseURL string, httpClient *http.Client) (*MEXCClient, error) {
+	u, client, err := prepareVenueClient("MEXC", baseURL, httpClient)
+	if err != nil {
+		return nil, err
+	}
+	return &MEXCClient{baseURL: u, httpClient: client}, nil
+}
+
+func prepareVenueClient(venueName, baseURL string, httpClient *http.Client) (*url.URL, *http.Client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse MEXC base URL: %w", err)
+		return nil, nil, fmt.Errorf("parse %s base URL: %w", venueName, err)
 	}
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("MEXC base URL must be an absolute HTTP URL without credentials, path, query, or fragment")
+		return nil, nil, fmt.Errorf("%s base URL must be an absolute HTTP URL without credentials, path, query, or fragment", venueName)
 	}
 	u.Path = ""
 
@@ -170,8 +194,7 @@ func NewMEXCClient(baseURL string, httpClient *http.Client) (*MEXCClient, error)
 		}
 		httpClient = &clientCopy
 	}
-
-	return &MEXCClient{baseURL: u, httpClient: httpClient}, nil
+	return u, httpClient, nil
 }
 
 // ID, Name, Symbol, QuoteAsset, and SizeThresholds implement Venue. They are
@@ -253,11 +276,11 @@ func (c *MEXCClient) FetchOrderBook(ctx context.Context) (OrderBookSnapshot, err
 		return OrderBookSnapshot{}, errors.New("MEXC trades response must be an array")
 	}
 
-	bids, err := normalizeLevels("bids", depth.Bids, true, depthLimit)
+	bids, err := normalizeLevels(MEXCVenue, "bids", depth.Bids, true, depthLimit)
 	if err != nil {
 		return OrderBookSnapshot{}, err
 	}
-	asks, err := normalizeLevels("asks", depth.Asks, false, depthLimit)
+	asks, err := normalizeLevels(MEXCVenue, "asks", depth.Asks, false, depthLimit)
 	if err != nil {
 		return OrderBookSnapshot{}, err
 	}
@@ -272,6 +295,7 @@ func (c *MEXCClient) FetchOrderBook(ctx context.Context) (OrderBookSnapshot, err
 
 	return OrderBookSnapshot{
 		Venue:        MEXCVenue,
+		VenueID:      MEXCVenueID,
 		Symbol:       MEXCSymbol,
 		FetchedAt:    time.Now().UTC(),
 		LastUpdateID: *depth.LastUpdateID,
@@ -330,26 +354,26 @@ func (c *MEXCClient) fetchJSON(
 	return nil
 }
 
-func normalizeLevels(name string, raw [][]string, descending bool, maxLevels int) ([]PriceLevel, error) {
+func normalizeLevels(venueName, name string, raw [][]string, descending bool, maxLevels int) ([]PriceLevel, error) {
 	if len(raw) > maxLevels {
-		return nil, fmt.Errorf("MEXC %s response exceeds %d levels", name, maxLevels)
+		return nil, fmt.Errorf("%s %s response exceeds %d levels", venueName, name, maxLevels)
 	}
 	levels := make([]PriceLevel, 0, len(raw))
 	seenPrices := make(map[string]struct{}, len(raw))
 	for i, level := range raw {
 		if len(level) != 2 {
-			return nil, fmt.Errorf("MEXC %s level %d must contain price and quantity", name, i)
+			return nil, fmt.Errorf("%s %s level %d must contain price and quantity", venueName, name, i)
 		}
 		price, err := normalizeDecimal(level[0], false)
 		if err != nil {
-			return nil, fmt.Errorf("MEXC %s level %d price: %w", name, i, err)
+			return nil, fmt.Errorf("%s %s level %d price: %w", venueName, name, i, err)
 		}
 		quantity, err := normalizeDecimal(level[1], false)
 		if err != nil {
-			return nil, fmt.Errorf("MEXC %s level %d quantity: %w", name, i, err)
+			return nil, fmt.Errorf("%s %s level %d quantity: %w", venueName, name, i, err)
 		}
 		if _, exists := seenPrices[price]; exists {
-			return nil, fmt.Errorf("MEXC %s contains duplicate price %s", name, price)
+			return nil, fmt.Errorf("%s %s contains duplicate price %s", venueName, name, price)
 		}
 		seenPrices[price] = struct{}{}
 		levels = append(levels, PriceLevel{Price: price, Quantity: quantity})
@@ -405,6 +429,7 @@ func normalizeTrades(raw []mexcTradeResponse, maxEntries int) ([]Trade, error) {
 		}
 		trades = append(trades, Trade{
 			ID:            id,
+			Venue:         MEXCVenueID,
 			Price:         price,
 			Quantity:      quantity,
 			QuoteQuantity: quoteQuantity,

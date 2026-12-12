@@ -76,6 +76,9 @@ func TestNewRegistryRejectsInvalidVenueSets(t *testing.T) {
 	if _, err := NewRegistry(validStub("")); err == nil {
 		t.Error("empty venue id should be rejected")
 	}
+	if _, err := NewRegistry(validStub(AllVenueID)); err == nil {
+		t.Error("reserved venue id should be rejected")
+	}
 	bad := stubVenue{id: "broken", thresholds: SizeThresholds{Medium: 100, Large: 10}}
 	if _, err := NewRegistry(bad); err == nil {
 		t.Error("venue with unordered thresholds should be rejected")
@@ -191,6 +194,20 @@ func TestMEXCClientSatisfiesVenue(t *testing.T) {
 	}
 	if registry.Default().ID() != MEXCVenueID {
 		t.Errorf("default venue = %q, want %q", registry.Default().ID(), MEXCVenueID)
+	}
+	if _, ok := registry.ByID(BiconomyVenueID); !ok {
+		t.Errorf("DefaultRegistry must include %q", BiconomyVenueID)
+	}
+	biconomy, err := NewBiconomyClient(BiconomyAPIBaseURL, nil)
+	if err != nil {
+		t.Fatalf("NewBiconomyClient: %v", err)
+	}
+	var bVenue Venue = biconomy
+	if bVenue.ID() != BiconomyVenueID || bVenue.Symbol() != BiconomySymbol || bVenue.QuoteAsset() != BiconomyQuoteAsset {
+		t.Errorf("biconomy identity = %q/%q/%q", bVenue.ID(), bVenue.Symbol(), bVenue.QuoteAsset())
+	}
+	if !bVenue.SizeThresholds().Valid() {
+		t.Error("shipped Biconomy thresholds must be valid")
 	}
 }
 

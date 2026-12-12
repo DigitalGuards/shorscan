@@ -68,11 +68,17 @@ func UpsertMarketTrades(ctx context.Context, trades []models.MarketTrade) (int, 
 	return int(result.UpsertedCount), nil
 }
 
-func marketWindowFilter(venue string, from, to time.Time) bson.M {
-	return bson.M{
-		"venue": venue,
-		"at":    bson.M{"$gte": from, "$lt": to},
+func marketVenueMatch(venues []string) bson.M {
+	if len(venues) == 1 {
+		return bson.M{"venue": venues[0]}
 	}
+	return bson.M{"venue": bson.M{"$in": venues}}
+}
+
+func marketWindowFilter(venues []string, from, to time.Time) bson.M {
+	filter := marketVenueMatch(venues)
+	filter["at"] = bson.M{"$gte": from, "$lt": to}
+	return filter
 }
 
 // signedQuantity projects a buy as positive and a sell as negative base
@@ -88,12 +94,15 @@ func signedQuantity() bson.M {
 // MarketFlowBuckets returns the buy/sell split per size band over a window.
 // Every known band is present in the result, zero-filled when it saw no
 // trades, and ordered largest first so the caller renders a stable table.
-func MarketFlowBuckets(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowBucket, error) {
+func MarketFlowBuckets(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowBucket, error) {
 	if configs.MarketTradesCollection == nil {
 		return nil, errors.New("market trades collection is not initialised")
 	}
+	if len(venues) == 0 {
+		return nil, errors.New("market flow query requires at least one venue")
+	}
 	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: marketWindowFilter(venue, from, to)}},
+		bson.D{{Key: "$match", Value: marketWindowFilter(venues, from, to)}},
 		bson.D{{Key: "$group", Value: bson.M{
 			"_id":      bson.M{"bucket": "$bucket", "side": "$side"},
 			"quantity": bson.M{"$sum": "$quantity"},
@@ -161,12 +170,15 @@ func MarketFlowBuckets(ctx context.Context, venue string, from, to time.Time) ([
 // gap the chart silently interpolates across.
 func MarketFlowSeries(
 	ctx context.Context,
-	venue string,
+	venues []string,
 	from, to time.Time,
 	step time.Duration,
 ) ([]models.MarketFlowPoint, error) {
 	if configs.MarketTradesCollection == nil {
 		return nil, errors.New("market trades collection is not initialised")
+	}
+	if len(venues) == 0 {
+		return nil, errors.New("market flow query requires at least one venue")
 	}
 	if step <= 0 {
 		return nil, errors.New("market flow series step must be positive")
@@ -179,7 +191,7 @@ func MarketFlowSeries(
 	}
 
 	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: marketWindowFilter(venue, from, to)}},
+		bson.D{{Key: "$match", Value: marketWindowFilter(venues, from, to)}},
 		bson.D{{Key: "$group", Value: bson.M{
 			"_id": bson.M{"$floor": bson.M{"$divide": bson.A{
 				bson.M{"$subtract": bson.A{"$time", fromMs}},
@@ -227,12 +239,15 @@ func MarketFlowSeries(
 // MarketFlowDaily returns one net-inflow point per UTC day, oldest first.
 // Days are calendar-aligned (not rolling) so the bars line up with the
 // venue's own daily candles.
-func MarketFlowDaily(ctx context.Context, venue string, from, to time.Time) ([]models.MarketFlowPoint, error) {
+func MarketFlowDaily(ctx context.Context, venues []string, from, to time.Time) ([]models.MarketFlowPoint, error) {
 	if configs.MarketTradesCollection == nil {
 		return nil, errors.New("market trades collection is not initialised")
 	}
+	if len(venues) == 0 {
+		return nil, errors.New("market flow query requires at least one venue")
+	}
 	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: marketWindowFilter(venue, from, to)}},
+		bson.D{{Key: "$match", Value: marketWindowFilter(venues, from, to)}},
 		bson.D{{Key: "$group", Value: bson.M{
 			"_id": bson.M{"$dateTrunc": bson.M{"date": "$at", "unit": "day"}},
 			"buy": bson.M{"$sum": bson.M{"$cond": bson.A{
@@ -285,18 +300,22 @@ func MarketFlowDaily(ctx context.Context, venue string, from, to time.Time) ([]m
 	return out, nil
 }
 
-// MarketFlowCoverage reports a venue's retained trade extent and count.
-// windowStart decides the legacy Complete flag from the earliest trade;
-// the flag cannot establish collection continuity or detect missing trades.
-func MarketFlowCoverage(ctx context.Context, venue string, windowStart time.Time) (models.MarketFlowCoverage, error) {
+// MarketFlowCoverage reports the retained trade extent and count for one or
+// more venues. When querying multiple venues, FirstTradeAt reflects the latest
+// start among venues that have data when all requested venues have trades, so
+// partial multi-venue history is surfaced honestly.
+func MarketFlowCoverage(ctx context.Context, venues []string, windowStart time.Time) (models.MarketFlowCoverage, error) {
 	var coverage models.MarketFlowCoverage
 	if configs.MarketTradesCollection == nil {
 		return coverage, errors.New("market trades collection is not initialised")
 	}
+	if len(venues) == 0 {
+		return coverage, errors.New("market flow query requires at least one venue")
+	}
 	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: bson.M{"venue": venue}}},
+		bson.D{{Key: "$match", Value: marketVenueMatch(venues)}},
 		bson.D{{Key: "$group", Value: bson.M{
-			"_id":   nil,
+			"_id":   "$venue",
 			"first": bson.M{"$min": "$time"},
 			"last":  bson.M{"$max": "$time"},
 			"count": bson.M{"$sum": 1},
@@ -309,21 +328,57 @@ func MarketFlowCoverage(ctx context.Context, venue string, windowStart time.Time
 	defer cursor.Close(ctx)
 
 	var rows []struct {
-		First int64 `bson:"first"`
-		Last  int64 `bson:"last"`
-		Count int64 `bson:"count"`
+		Venue string `bson:"_id"`
+		First int64  `bson:"first"`
+		Last  int64  `bson:"last"`
+		Count int64  `bson:"count"`
 	}
 	if err := cursor.All(ctx, &rows); err != nil {
 		return coverage, fmt.Errorf("decode market flow coverage: %w", err)
 	}
-	if len(rows) == 0 || rows[0].Count == 0 {
+
+	var (
+		totalCount     int64
+		venuesWithData int
+		minFirst       int64
+		maxFirst       int64
+		maxLast        int64
+	)
+	for _, row := range rows {
+		if row.Count == 0 {
+			continue
+		}
+		if venuesWithData == 0 {
+			minFirst = row.First
+			maxFirst = row.First
+			maxLast = row.Last
+		} else {
+			if row.First < minFirst {
+				minFirst = row.First
+			}
+			if row.First > maxFirst {
+				maxFirst = row.First
+			}
+			if row.Last > maxLast {
+				maxLast = row.Last
+			}
+		}
+		venuesWithData++
+		totalCount += row.Count
+	}
+	if venuesWithData == 0 || totalCount == 0 {
 		return coverage, nil
 	}
 
-	first, last := rows[0].First, rows[0].Last
+	allHaveData := venuesWithData >= len(venues)
+	first := minFirst
+	if allHaveData {
+		first = maxFirst
+	}
+	last := maxLast
 	coverage.FirstTradeAt = &first
 	coverage.LastTradeAt = &last
-	coverage.TradeCount = rows[0].Count
-	coverage.Complete = first <= windowStart.UnixMilli()
+	coverage.TradeCount = totalCount
+	coverage.Complete = allHaveData && first <= windowStart.UnixMilli()
 	return coverage, nil
 }

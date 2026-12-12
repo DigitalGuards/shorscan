@@ -13,11 +13,24 @@ export interface MarketOrderBookLevel {
 
 export interface MarketTrade {
   id: string;
+  venue?: string;
   price: string;
   quantity: string;
   quoteQuantity: string;
   time: number;
   aggressorSide: MarketSide;
+}
+
+export interface OrderBookVenueStatus {
+  id: string;
+  name: string;
+  symbol: string;
+  status: 'ok' | 'unavailable';
+  bestBid?: string;
+  bestAsk?: string;
+  last?: string;
+  baseVolume?: string;
+  quoteVolume?: string | null;
 }
 
 export interface MarketTicker {
@@ -32,9 +45,11 @@ export interface MarketTicker {
 
 export interface MarketOrderBookResponse {
   venue: string;
+  venueId?: string;
   symbol: string;
   fetchedAt: string;
   lastUpdateId: number;
+  venues?: OrderBookVenueStatus[];
   bids: MarketOrderBookLevel[];
   asks: MarketOrderBookLevel[];
   recentTrades: MarketTrade[];
@@ -121,6 +136,7 @@ function parseMarketTrades(raw: unknown): MarketTrade[] {
       ? [
           {
             id: entry.id,
+            ...(typeof entry.venue === 'string' && entry.venue ? { venue: entry.venue } : {}),
             price: entry.price,
             quantity: entry.quantity,
             quoteQuantity: entry.quoteQuantity,
@@ -130,6 +146,37 @@ function parseMarketTrades(raw: unknown): MarketTrade[] {
         ]
       : []
   );
+}
+
+function parseVenueStatuses(raw: unknown): OrderBookVenueStatus[] | undefined {
+  if (!isArray(raw)) return undefined;
+  const parsed = raw.flatMap<OrderBookVenueStatus>((entry) => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.id !== 'string' ||
+      typeof entry.name !== 'string' ||
+      typeof entry.symbol !== 'string' ||
+      (entry.status !== 'ok' && entry.status !== 'unavailable')
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: entry.id,
+        name: entry.name,
+        symbol: entry.symbol,
+        status: entry.status,
+        ...(typeof entry.bestBid === 'string' ? { bestBid: entry.bestBid } : {}),
+        ...(typeof entry.bestAsk === 'string' ? { bestAsk: entry.bestAsk } : {}),
+        ...(typeof entry.last === 'string' ? { last: entry.last } : {}),
+        ...(typeof entry.baseVolume === 'string' ? { baseVolume: entry.baseVolume } : {}),
+        ...(typeof entry.quoteVolume === 'string' || entry.quoteVolume === null
+          ? { quoteVolume: entry.quoteVolume }
+          : {}),
+      },
+    ];
+  });
+  return parsed.length > 0 ? parsed : undefined;
 }
 
 export function parseMarketOrderBookResponse(raw: unknown): MarketOrderBookResponse {
@@ -144,11 +191,14 @@ export function parseMarketOrderBookResponse(raw: unknown): MarketOrderBookRespo
     throw new InvalidInputError('Invalid market orderbook response');
   }
   const t = raw.ticker;
+  const venues = parseVenueStatuses(raw.venues);
   return {
     venue: raw.venue,
+    ...(typeof raw.venueId === 'string' && raw.venueId ? { venueId: raw.venueId } : {}),
     symbol: raw.symbol,
     fetchedAt: raw.fetchedAt,
     lastUpdateId: raw.lastUpdateId,
+    ...(venues ? { venues } : {}),
     bids: parseOrderBookLevels(raw.bids),
     asks: parseOrderBookLevels(raw.asks),
     recentTrades: parseMarketTrades(raw.recentTrades),
@@ -279,7 +329,7 @@ export function calculateBookStats(
   const bestBid = allBids[0]?.price ?? 0;
   const bestAsk = allAsks[0]?.price ?? 0;
   const midpoint = bestBid > 0 && bestAsk > 0 ? (bestBid + bestAsk) / 2 : bestBid || bestAsk;
-  const spread = bestBid > 0 && bestAsk > 0 ? Math.max(0, bestAsk - bestBid) : 0;
+  const spread = bestBid > 0 && bestAsk > 0 ? bestAsk - bestBid : 0;
   const spreadBps = midpoint > 0 ? (spread / midpoint) * 10_000 : 0;
   const bandRatio = Math.max(0, bandPercent) / 100;
   const lowBound = midpoint * (1 - bandRatio);
@@ -305,7 +355,7 @@ export function calculateBookStats(
 }
 
 export function marketTradeKey(trade: MarketTrade): string {
-  return [trade.id, trade.time, trade.price, trade.quantity, trade.aggressorSide].join(':');
+  return [trade.venue ?? '', trade.id, trade.time, trade.price, trade.quantity, trade.aggressorSide].join(':');
 }
 
 export function formatMarketPrice(value: number): string {

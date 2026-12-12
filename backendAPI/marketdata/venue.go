@@ -105,6 +105,9 @@ func NewRegistry(venues ...Venue) (*Registry, error) {
 		if id == "" {
 			return nil, errors.New("market data venue has an empty id")
 		}
+		if id == AllVenueID {
+			return nil, fmt.Errorf("market data venue id %q is reserved for aggregated views", id)
+		}
 		if _, exists := byID[id]; exists {
 			return nil, fmt.Errorf("market data venue %q is registered twice", id)
 		}
@@ -165,7 +168,12 @@ func DefaultRegistry() (*Registry, error) {
 			defaultRegistryErr = fmt.Errorf("construct MEXC market-data client: %w", err)
 			return
 		}
-		defaultRegistry, defaultRegistryErr = NewRegistry(mexc)
+		biconomy, err := NewBiconomyClient(BiconomyAPIBaseURL, nil)
+		if err != nil {
+			defaultRegistryErr = fmt.Errorf("construct Biconomy market-data client: %w", err)
+			return
+		}
+		defaultRegistry, defaultRegistryErr = NewRegistry(mexc, biconomy)
 	})
 	return defaultRegistry, defaultRegistryErr
 }

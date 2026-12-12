@@ -38,7 +38,7 @@ import (
 //	eta:<hash>                 5s  /pending-tx-eta/:hash     per-tx pending ETA, valid for one block window
 //	gas:summary                5s  /gas/summary              live gas snapshot
 //	gas:history:<range>       30s  /gas/history              precomputed time series; 30s is fine
-//	market:orderbook           3s  /market/orderbook         MEXC snapshot or short failure backoff
+//	market:orderbook:<v>       3s  /market/orderbook         aggregated or per-venue QRLUSDT snapshot or short failure backoff
 //	market:fundflow:<v>:<w>   30s  /market/fundflow          stored-trade rollup per venue+window
 //	qns:<deployment>:<name>   15s  /qns/resolve/:name        deployment checks and forward records
 //	beacon:sync-committee     15s  /beacon/sync-committee    current and next sync committee snapshot

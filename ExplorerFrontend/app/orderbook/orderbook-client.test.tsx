@@ -19,15 +19,41 @@ jest.mock('../components/TimeDisplay', () => ({
 
 const now = Date.parse('2026-09-22T12:00:00Z');
 const fixture: MarketOrderBookResponse = {
-  venue: 'MEXC',
+  venue: 'Aggregated',
+  venueId: 'all',
   symbol: 'QRLUSDT',
   fetchedAt: new Date(now).toISOString(),
-  lastUpdateId: 42,
+  lastUpdateId: 0,
+  venues: [
+    {
+      id: 'mexc',
+      name: 'MEXC',
+      symbol: 'QRLUSDT',
+      status: 'ok',
+      bestBid: '0.7501',
+      bestAsk: '0.7599',
+      last: '0.76',
+      baseVolume: '700',
+      quoteVolume: '530',
+    },
+    {
+      id: 'biconomy',
+      name: 'Biconomy',
+      symbol: 'QRLUSDT',
+      status: 'ok',
+      bestBid: '0.7495',
+      bestAsk: '0.7610',
+      last: '0.758',
+      baseVolume: '500',
+      quoteVolume: '380',
+    },
+  ],
   bids: [{ price: '0.7501', quantity: '20' }],
   asks: [{ price: '0.7599', quantity: '15' }],
   recentTrades: [
     {
-      id: 'buy',
+      id: 'mexc:buy',
+      venue: 'mexc',
       price: '0.76',
       quantity: '7.75',
       quoteQuantity: '5.89',
@@ -35,7 +61,8 @@ const fixture: MarketOrderBookResponse = {
       aggressorSide: 'buy',
     },
     {
-      id: 'sell',
+      id: 'biconomy:sell',
+      venue: 'biconomy',
       price: '0.75',
       quantity: '2.50',
       quoteQuantity: '1.875',
@@ -72,9 +99,13 @@ it('renders conventional market labels, explicit units and the independent analy
   const html = render();
   for (const label of [
     'QRL / USDT',
+    'All venues',
     'MEXC Spot',
+    'Biconomy Spot',
+    'Exchange liquidity breakdown',
     'Order book',
     'Recent trades',
+    'Venue',
     'Price (USDT)',
     'Amount (QRL)',
     'Total (QRL)',
@@ -144,6 +175,21 @@ it('provides an initial error and retry without inventing market values', () => 
   expect(html).toContain('Market feed unavailable');
   expect(html).toContain('Retry');
   expect(html).not.toContain('24h volume');
+});
+
+it('surfaces partial venue degradation and crossed multi-exchange spread', () => {
+  const html = render({
+    ...fixture,
+    bids: [{ price: '1.705', quantity: '20' }],
+    asks: [{ price: '1.69', quantity: '15' }],
+    venues: [
+      fixture.venues![0],
+      { id: 'biconomy', name: 'Biconomy', symbol: 'QRLUSDT', status: 'unavailable' },
+    ],
+  });
+  expect(html).toContain('Biconomy feed temporarily unavailable. Showing MEXC data only.');
+  expect(html).toContain('(crossed)');
+  expect(html).toContain('-0.015 USDT');
 });
 
 it('keeps bounded polling and forwards cancellation to the data request', async () => {
