@@ -13,9 +13,9 @@
     "@tailwindcss/postcss": "^4.2.2",
     "@tanstack/react-query": "^5.90.16",
     "@tanstack/react-table": "^8.21.3",
-    "@theqrl/wallet.js": "^6.3.0",
-    "@theqrl/web3": "6.0.0",
-    "@theqrl/web3-qrl-abi": "4.0.1",
+    "@theqrl/wallet.js": "^6.4.0",
+    "@theqrl/web3": "6.1.0",
+    "@theqrl/web3-qrl-abi": "4.1.0",
     "@visx/axis": "4.0.1-alpha.0",
     "@visx/brush": "4.0.1-alpha.0",
     "@visx/gradient": "4.0.1-alpha.0",
@@ -69,7 +69,8 @@
       }
     },
     "sharp": "$sharp",
-    "postcss": "$postcss"
+    "postcss": "$postcss",
+    "@theqrl/mldsa87": "2.2.1"
   },
   "browserslist": {
     "production": [
