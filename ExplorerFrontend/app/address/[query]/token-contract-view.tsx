@@ -27,6 +27,7 @@ import {
 } from '../../lib/helpers';
 import config from '../../../config';
 import { canonicalizeQrlAddress } from '../../lib/qrlAddress';
+import { bytecodeSize } from '../../lib/bytecodeSize';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import { setUrlParams, useUrlIntParam, useUrlParam } from '../../lib/use-url-param';
 import ResolvedQnsIdentity from './resolved-qns-identity';
@@ -732,7 +733,7 @@ export default function TokenContractView({
                   <div className="text-xs md:text-sm text-text-secondary mb-1">Contract Size</div>
                   <div className="text-sm text-text-secondary">
                     {contractData.contractCode
-                      ? `${Math.floor(contractData.contractCode.length * 0.75).toLocaleString()} bytes`
+                      ? `${bytecodeSize(contractData.contractCode).toLocaleString()} bytes`
                       : '-'}
                   </div>
                 </div>
