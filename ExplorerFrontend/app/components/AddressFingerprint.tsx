@@ -34,11 +34,13 @@ export default function AddressFingerprint({
   if (fullOnWide) {
     return (
       <span className={classes} title={address}>
-        <span className="sr-only">{address}</span>
+        {/* Below xl screen readers read this copy and the short form is visual only. */}
+        <span className="sr-only xl:hidden">{address}</span>
         <span aria-hidden="true" className="xl:hidden">
           {fingerprint}
         </span>
-        <span aria-hidden="true" className="hidden xl:inline break-all" data-full-address>
+        {/* From xl the visible address is the only copy, so selecting it copies it once. */}
+        <span className="hidden xl:inline break-all" data-full-address>
           {address}
         </span>
       </span>
