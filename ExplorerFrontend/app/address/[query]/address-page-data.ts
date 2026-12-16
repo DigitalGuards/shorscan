@@ -7,6 +7,7 @@ import {
   parseTransactionRow,
 } from '../../lib/addressAggregateParser';
 import { decodeToHex, formatAddress } from '../../lib/helpers';
+import { bytecodeSize } from '../../lib/bytecodeSize';
 import { canonicalizeQrlAddress } from '../../lib/qrlAddress';
 import { hasQnsSuffix, normalizeQnsName } from '../../lib/qns';
 import { qnsRequestHeaders } from '../../lib/qnsRequest';
@@ -438,7 +439,7 @@ async function fetchAddressData(
           typeof addressBytes === 'string'
             ? formatAddress(`0x${decodeToHex(addressBytes)}`)
             : '0x0',
-        contractSize: Math.ceil((contractCode.contractCode.length * 3) / 4),
+        contractSize: bytecodeSize(contractCode.contractCode),
       };
     }
 

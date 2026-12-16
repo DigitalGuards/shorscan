@@ -105,6 +105,8 @@ export function formatValidatorBalance(amount: string | undefined | null): [stri
 // no-unused-vars stops firing without changing the public shape.
 export function decodeToHex(input: string, _format?: string): string {
   if (!input) return '';
+  // The API sends contract code as 0x hex; base64 is for older records.
+  if (/^0x(?:[0-9a-fA-F]{2})*$/.test(input)) return input.slice(2).toLowerCase();
   try {
     const binary = atob(input);
     const bytes = new Uint8Array(binary.length);
