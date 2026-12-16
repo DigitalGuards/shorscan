@@ -639,6 +639,7 @@ export default function TokenContractView({
                   <div className="flex items-center gap-2 mt-1 min-w-0">
                     <AddressFingerprint
                       address={address}
+                      fullOnWide
                       className="text-xs md:text-sm text-text-secondary font-mono"
                     />
                     <CopyButton value={address} label="Copy address" />

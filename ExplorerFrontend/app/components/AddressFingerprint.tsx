@@ -3,6 +3,12 @@ import { compactQrlAddress } from '../lib/qrlAddress';
 interface AddressFingerprintProps {
   address: string;
   className?: string;
+  /**
+   * Opt in on detail page headers. From the xl breakpoint (1280px) the whole
+   * address is shown and wraps onto further lines; below it the short form
+   * stays.
+   */
+  fullOnWide?: boolean;
 }
 
 /**
@@ -12,6 +18,7 @@ interface AddressFingerprintProps {
 export default function AddressFingerprint({
   address,
   className = '',
+  fullOnWide = false,
 }: AddressFingerprintProps): JSX.Element {
   const fingerprint = compactQrlAddress(address);
   const classes = `inline-block min-w-0 max-w-full break-words [overflow-wrap:anywhere] ${className}`.trim();
@@ -20,6 +27,22 @@ export default function AddressFingerprint({
     return (
       <span className={classes} title={address}>
         {address}
+      </span>
+    );
+  }
+
+  if (fullOnWide) {
+    return (
+      <span className={classes} title={address}>
+        {/* Below xl screen readers read this copy and the short form is visual only. */}
+        <span className="sr-only xl:hidden">{address}</span>
+        <span aria-hidden="true" className="xl:hidden">
+          {fingerprint}
+        </span>
+        {/* From xl the visible address is the only copy, so selecting it copies it once. */}
+        <span className="hidden xl:inline break-all" data-full-address>
+          {address}
+        </span>
       </span>
     );
   }

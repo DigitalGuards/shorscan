@@ -26,6 +26,7 @@ const AddressDisplay = ({ address }: { address: string }): JSX.Element => {
     return (
         <AddressFingerprint
             address={address}
+            fullOnWide
             className="text-sm lg:text-base font-mono text-text-secondary"
         />
     );
@@ -137,7 +138,7 @@ export default function AddressView({ addressData, addressSegment, qnsName }: Ad
                                     <div className="flex flex-col lg:flex-row lg:items-center mt-1.5 gap-2">
                                         <AddressDisplay address={addressSegment} />
                                         {addressSegment && (
-                                            <div className="flex items-center gap-2 lg:ml-3">
+                                            <div className="flex items-center gap-2 lg:ml-3 shrink-0">
                                                 <CopyButton value={addressSegment} label="Copy address" />
                                                 <QRCodeButton address={addressSegment} />
                                             </div>
