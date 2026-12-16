@@ -14,6 +14,7 @@ import Link from "next/link";
 import Breadcrumbs from "../../components/Breadcrumbs";
 import { compactQrlAddress } from "../../lib/helpers";
 import { canonicalizeQrlAddress } from "../../lib/qrlAddress";
+import { bytecodeSize } from "../../lib/bytecodeSize";
 import ResolvedQnsIdentity from "./resolved-qns-identity";
 
 interface AddressViewProps {
@@ -232,7 +233,7 @@ export default function AddressView({ addressData, addressSegment, qnsName }: Ad
                                     <div className="well p-3">
                                         <div className="kpi-label mb-1.5">Bytecode Size</div>
                                         <div className="text-sm font-mono font-medium text-text-primary tabular-nums">
-                                            {Math.floor(contractData.contractCode.length * 0.75).toLocaleString('en-US')} bytes
+                                            {bytecodeSize(contractData.contractCode).toLocaleString('en-US')} bytes
                                         </div>
                                     </div>
 
