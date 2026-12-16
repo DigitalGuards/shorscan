@@ -22,4 +22,12 @@ describe('AddressFingerprint', () => {
     expect(html).toContain(`>${legacy}</span>`);
     expect(html).not.toContain('aria-hidden="true"');
   });
+
+  it('shows the whole address from the xl breakpoint when fullOnWide is set', () => {
+    const html = renderToStaticMarkup(<AddressFingerprint address={ADDRESS} fullOnWide />);
+
+    expect(html).toContain('<span aria-hidden="true" class="xl:hidden">Q01234567...45670123...01234567</span>');
+    expect(html).toContain(`class="hidden xl:inline break-all" data-full-address="true">${ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only">${ADDRESS}</span>`);
+  });
 });
