@@ -1,6 +1,8 @@
 import { SITE_NAME, splitBrand } from '../lib/site';
 import InterfaceText from './InterfaceText';
 import Link from 'next/link';
+import CopyButton from './CopyButton';
+import { DONATION_ADDRESS } from '../lib/donation';
 
 export default function Footer(): JSX.Element {
   const year = new Date().getFullYear();
@@ -61,6 +63,13 @@ export default function Footer(): JSX.Element {
       </div>
 
       <div className="border-t border-border">
+        <div className="page-content pt-6 text-sm text-text-muted flex flex-col md:flex-row md:items-center gap-x-3 gap-y-1">
+          <span className="shrink-0">QRL 1.0 donation address</span>
+          <span className="flex items-center gap-2 min-w-0">
+            <code className="font-mono text-xs text-text-secondary break-all">{DONATION_ADDRESS}</code>
+            <span className="shrink-0"><CopyButton text={DONATION_ADDRESS} label="Copy QRL 1.0 donation address" size="sm" /></span>
+          </span>
+        </div>
         <div className="page-content py-6 text-sm text-text-muted flex flex-col md:flex-row items-center justify-between gap-2">
           <span>&copy; {year} {SITE_NAME}. Built for the Quantum Resistant Ledger (QRL) Network.</span>
           <Link href="/sitemap.xml" className="hover:text-accent transition-colors"><InterfaceText text="Sitemap" /></Link>
