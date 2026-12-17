@@ -56,9 +56,10 @@ thirteen validator copies). Four overrides went away with the upgrade:
   An override equal to the validator's pin would hold zod back once a later
   validator release raises it.
 
-`@theqrl/web3-providers-ws` 2.0.0 pins ws 8.22.0 while `engine.io-client`
-(through `@qrlwallet/connect`) takes `~8.21.0`, so the tree carries both. The
-explorer uses the HTTP provider only.
+`@theqrl/web3-providers-ws` 2.0.0 pinned ws 8.22.0 while `engine.io-client`
+(through `@qrlwallet/connect`) took `~8.21.0`, so the tree carried both until
+the ws override of 2026-12-17 (see "ws 8.23.3" below). The explorer uses the
+HTTP provider only.
 
 `npm audit --omit=dev` still reports zero vulnerabilities. The full report
 lists the same 34 development packages (3 low, 31 moderate) as before the
@@ -77,3 +78,27 @@ disclosure across root params when a `'use cache'` function is called through
 affected and the update went out with a regular release.
 
 `npm audit --omit=dev` reports zero vulnerabilities.
+
+## ws 8.23.3 (2026-12-17)
+
+A top-level `"ws": "^8.23.3"` override replaces the exact ws pin of
+`@theqrl/web3-providers-ws` (8.23.0 in 3.0.3, 8.23.1 in 3.1.0). The tree now
+holds one copy, 8.23.3, shared with `engine.io-client` 6.6.9 (`^8.23.0`), and
+`npm ls ws` shows a single version. The lockfile change only removes the
+nested copy.
+
+8.23.0 fixed GHSA-37g9-w4hg-h9qr. 8.23.2 fixes GHSA-rx28-c24h-x234 (memory
+exhaustion through retained fragment buffers) and GHSA-w7p6-25gg-jppr (a crash
+through an uncaught TypeError while parsing frames). Both are high and were
+published on the ws repository on 2026-12-09. GitHub's advisory database does
+not list them yet, so `npm audit` cannot report them. Remove the override once
+`@theqrl/web3-providers-ws` pins 8.23.2 or later.
+
+With the shipped configuration no server-side code path opens a WebSocket.
+`@qrlwallet/connect` (and with it `engine.io-client`) runs in the browser only:
+`getQrlConnect()` refuses to run without `window`, and the browser build of
+`engine.io-client` uses the browser's own `WebSocket`. On the server,
+`@theqrl/web3` serves the faucet route alone through `new Web3(rpcUrl)`, where
+`rpcUrl` is `FAUCET_RPC_URL` or an `https` default. An `http(s)` URL selects
+the HTTP provider. Importing `@theqrl/web3` already loads the `ws` module. A
+WebSocket provider and a connection come only from a `ws://` or `wss://` value.
