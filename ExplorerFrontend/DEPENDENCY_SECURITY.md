@@ -100,5 +100,5 @@ With the shipped configuration no server-side code path opens a WebSocket.
 `engine.io-client` uses the browser's own `WebSocket`. On the server,
 `@theqrl/web3` serves the faucet route alone through `new Web3(rpcUrl)`, where
 `rpcUrl` is `FAUCET_RPC_URL` or an `https` default. An `http(s)` URL selects
-the HTTP provider; only a `ws://` or `wss://` value would load the WebSocket
-provider and, with it, `ws`.
+the HTTP provider. Importing `@theqrl/web3` already loads the `ws` module. A
+WebSocket provider and a connection come only from a `ws://` or `wss://` value.
