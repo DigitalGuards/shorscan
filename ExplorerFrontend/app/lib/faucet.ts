@@ -499,8 +499,9 @@ async function ensureClaimIndexes(col: Collection<FaucetClaim>): Promise<void> {
     col.createIndex({ address: 1, createdAt: -1 }),
     col.createIndex({ ip: 1, createdAt: -1 }),
     // TTL: bound collection growth and auto-clear stale rows (including orphaned
-    // PENDING reservations) without a separate sweeper.
-    col.createIndex({ createdAt: 1 }, { expireAfterSeconds: CLAIM_RETENTION_SECONDS }),
+    // PENDING reservations) without a separate sweeper. Driver 7.8+ takes the
+    // index options second, the createIndexes command options third (none).
+    col.createIndex({ createdAt: 1 }, { expireAfterSeconds: CLAIM_RETENTION_SECONDS }, undefined),
   ])
     .then(() => {
       claimIndexesEnsured = true;
