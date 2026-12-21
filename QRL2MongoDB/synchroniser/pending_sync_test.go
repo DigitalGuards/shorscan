@@ -177,3 +177,107 @@ func TestPendingReceiptFetchedBeforeRollbackCannotTombstoneReinsertedTransaction
 		t.Fatal("pending receipt verification did not finish")
 	}
 }
+
+func TestUnseenPendingCutoffNeedsACompletePoll(t *testing.T) {
+	if _, ok := unseenPendingCutoff(0, UNSEEN_PENDING_GRACE); ok {
+		t.Fatal("cutoff reported before any complete mempool poll")
+	}
+	poll := time.Date(2026, 12, 21, 2, 10, 0, 0, time.UTC)
+	cutoff, ok := unseenPendingCutoff(poll.UnixNano(), 5*time.Minute)
+	if !ok {
+		t.Fatal("cutoff missing after a complete mempool poll")
+	}
+	if want := poll.Add(-5 * time.Minute); !cutoff.Equal(want) {
+		t.Fatalf("cutoff = %v, want %v", cutoff, want)
+	}
+}
+
+func TestDropUnseenPendingTransaction(t *testing.T) {
+	cutoff := time.Date(2026, 12, 21, 2, 5, 0, 0, time.UTC)
+	nullReceipt := &models.TransactionReceipt{}
+	tests := []struct {
+		name        string
+		receipt     *models.TransactionReceipt
+		ok          bool
+		deleted     bool
+		deleteErr   error
+		wantDropped bool
+		wantCalls   int
+		wantErr     bool
+	}{
+		{name: "unseen without receipt is removed", receipt: nullReceipt, ok: true, deleted: true, wantDropped: true, wantCalls: 1},
+		{name: "nil receipt is removed", ok: true, deleted: true, wantDropped: true, wantCalls: 1},
+		{name: "row refreshed by a newer poll is kept", receipt: nullReceipt, ok: true, deleted: false, wantCalls: 1},
+		{name: "no complete poll keeps the row", receipt: nullReceipt, ok: false},
+		{name: "receipt keeps the row", receipt: pendingVerificationTestReceipt("0xtx", "0x2a", "0xblock"), ok: true},
+		{name: "block reference without status keeps the row", receipt: pendingVerificationTestReceipt("0xtx", "0x2a", ""), ok: true},
+		{name: "delete error is returned", receipt: nullReceipt, ok: true, deleteErr: errors.New("mongo down"), wantCalls: 1, wantErr: true},
+	}
+	// The block-reference case must not carry a status.
+	tests[5].receipt.Result.Status = ""
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			dropped, err := dropUnseenPendingTransaction("0xtx", test.receipt, cutoff, test.ok,
+				func(hash string, gotCutoff time.Time) (bool, error) {
+					calls++
+					if hash != "0xtx" || !gotCutoff.Equal(cutoff) {
+						t.Fatalf("delete called with %s %v", hash, gotCutoff)
+					}
+					return test.deleted, test.deleteErr
+				})
+			if dropped != test.wantDropped {
+				t.Fatalf("dropped = %v, want %v", dropped, test.wantDropped)
+			}
+			if calls != test.wantCalls {
+				t.Fatalf("delete calls = %d, want %d", calls, test.wantCalls)
+			}
+			if (err != nil) != test.wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestCompleteTxPoolSnapshot(t *testing.T) {
+	empty := &models.TxPoolContentResponse{}
+	if isCompleteTxPoolSnapshot(empty, 0) {
+		t.Fatal("a null result counted as a complete snapshot")
+	}
+	emptyPool := &models.TxPoolContentResponse{}
+	emptyPool.Result.Pending = map[string]map[string]models.PendingTransaction{}
+	emptyPool.Result.Queued = map[string]map[string]models.PendingTransaction{}
+	if !isCompleteTxPoolSnapshot(emptyPool, 0) {
+		t.Fatal("an empty pool did not count as a complete snapshot")
+	}
+	if isCompleteTxPoolSnapshot(emptyPool, 1) {
+		t.Fatal("a snapshot with a failed write counted as complete")
+	}
+	if isCompleteTxPoolSnapshot(nil, 0) {
+		t.Fatal("a missing response counted as a complete snapshot")
+	}
+}
+
+func TestProcessTxPoolGroupCountsFailures(t *testing.T) {
+	group := map[string]map[string]models.PendingTransaction{
+		"Qsender": {
+			"0x1": {Hash: "0xok"},
+			"0x2": {Hash: "0xfail"},
+		},
+	}
+	now := time.Now()
+	var written []models.PendingTransaction
+	count, failed := processTxPoolGroup(group, now, func(tx *models.PendingTransaction) error {
+		if tx.Hash == "0xfail" {
+			return errors.New("write failed")
+		}
+		written = append(written, *tx)
+		return nil
+	})
+	if count != 1 || failed != 1 {
+		t.Fatalf("count, failed = %d, %d, want 1, 1", count, failed)
+	}
+	if len(written) != 1 || written[0].From != "Qsender" || written[0].Nonce != "0x1" || written[0].Status != "pending" {
+		t.Fatalf("written row = %#v", written)
+	}
+}

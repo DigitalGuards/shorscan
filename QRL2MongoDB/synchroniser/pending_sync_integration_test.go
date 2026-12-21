@@ -4,6 +4,7 @@ package synchroniser
 
 import (
 	"QRL2MongoDB/configs"
+	"QRL2MongoDB/db"
 	"QRL2MongoDB/models"
 	"context"
 	"os"
@@ -142,5 +143,62 @@ func TestPendingVerifierRevalidatesCanonicalReceiptAfterRollback(t *testing.T) {
 	}
 	if row.Status != "pending" || row.Generation != "reinserted-after-rollback" {
 		t.Fatalf("reinserted pending row changed by stale receipt: %+v", row)
+	}
+}
+
+func TestDeleteUnseenPendingTransactionFilter(t *testing.T) {
+	uri := os.Getenv("QRL_PENDING_INTEGRATION_URI")
+	if uri == "" {
+		t.Skip("QRL_PENDING_INTEGRATION_URI is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Disconnect(context.Background())
+
+	pending := client.Database("qrl2-pending-unseen-integration").Collection(configs.PENDING_TRANSACTIONS_COLLECTION)
+	if _, err := pending.DeleteMany(ctx, bson.M{}); err != nil {
+		t.Fatal(err)
+	}
+	defer pending.DeleteMany(context.Background(), bson.M{})
+	previousPending := configs.PendingTransactionsCollections
+	configs.PendingTransactionsCollections = pending
+	defer func() { configs.PendingTransactionsCollections = previousPending }()
+
+	cutoff := time.Date(2026, 12, 21, 2, 10, 0, 0, time.UTC)
+	rows := []interface{}{
+		bson.M{"_id": "0xunseen", "status": "pending", "lastSeen": cutoff.Add(-time.Minute)},
+		bson.M{"_id": "0xfresh", "status": "pending", "lastSeen": cutoff.Add(time.Minute)},
+		bson.M{"_id": "0xmined", "status": "mined", "lastSeen": cutoff.Add(-time.Minute)},
+	}
+	if _, err := pending.InsertMany(ctx, rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		hash        string
+		wantDeleted bool
+	}{
+		{"0xunseen", true},
+		{"0xfresh", false},
+		{"0xmined", false},
+		{"0xmissing", false},
+	} {
+		deleted, err := db.DeleteUnseenPendingTransaction(test.hash, cutoff)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if deleted != test.wantDeleted {
+			t.Fatalf("%s deleted = %v, want %v", test.hash, deleted, test.wantDeleted)
+		}
+	}
+	left, err := pending.CountDocuments(ctx, bson.M{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left != 2 {
+		t.Fatalf("rows left = %d, want 2", left)
 	}
 }
