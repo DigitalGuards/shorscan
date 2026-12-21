@@ -562,6 +562,7 @@ func handlePendingTxETA(c *gin.Context) {
 		if tx.MaxFeePerGas != "" {
 			feeCap = tx.MaxFeePerGas
 		}
+		computedAt := time.Now().Unix()
 		est := db.EstimateInclusion(
 			mp.GasAhead,
 			hexToBigInt(tx.Gas),
@@ -570,10 +571,16 @@ func handlePendingTxETA(c *gin.Context) {
 			blockStats.LastBaseFee,
 			blockStats.LastTimestamp,
 			db.SlotSeconds(timingCtx, blockStats),
-			time.Now().Unix(),
+			computedAt,
 		)
+		// The answer is cached for a few seconds; keep the absolute target
+		// so every response counts down from the moment it is served.
+		var etaAt int64
+		if est.EtaSec != nil {
+			etaAt = computedAt + int64(*est.EtaSec)
+		}
 
-		return gin.H{
+		return pendingETA{etaAt: etaAt, body: gin.H{
 			"etaSec":            est.EtaSec,
 			"blocksAhead":       est.BlocksAhead,
 			"belowBaseFee":      est.BelowBaseFee,
@@ -583,7 +590,7 @@ func handlePendingTxETA(c *gin.Context) {
 			"gasAheadHex":       "0x" + mp.GasAhead.Text(16),
 			"medianGasPriceHex": "0x" + mp.MedianGasPrice.Text(16),
 			"yourGasPriceHex":   tx.GasPrice,
-		}, nil
+		}}, nil
 	})
 	if errors.Is(err, errPendingTxNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Pending transaction not found"})
@@ -594,5 +601,33 @@ func handlePendingTxETA(c *gin.Context) {
 		respondInternal(c)
 		return
 	}
-	c.JSON(http.StatusOK, v)
+	cached, ok := v.(pendingETA)
+	if !ok {
+		respondInternal(c)
+		return
+	}
+	c.JSON(http.StatusOK, cached.served(time.Now().Unix()))
+}
+
+// pendingETA is the cached ETA answer plus its absolute target time.
+type pendingETA struct {
+	etaAt int64
+	body  gin.H
+}
+
+// served copies the cached body with etaSec counted from now (at least 1 s
+// while a target exists), so a cached answer never overstates the wait.
+func (p pendingETA) served(now int64) gin.H {
+	out := make(gin.H, len(p.body))
+	for k, val := range p.body {
+		out[k] = val
+	}
+	if p.etaAt > 0 {
+		left := float64(p.etaAt - now)
+		if left < 1 {
+			left = 1
+		}
+		out["etaSec"] = &left
+	}
+	return out
 }
