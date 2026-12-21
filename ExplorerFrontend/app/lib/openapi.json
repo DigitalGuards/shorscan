@@ -1042,7 +1042,7 @@
         "tags": ["Transactions & Mempool"],
         "operationId": "getPendingTxEta",
         "summary": "Inclusion ETA for a pending transaction",
-        "description": "Best-effort estimate of when a pending transaction will be included, derived from recent block statistics and the gas queued ahead of it in the mempool. Cached server side for 5 seconds.",
+        "description": "Best-effort estimate of when a pending transaction will be included, derived from the newest block's timestamp, the slot length, the block gas limit and the gas queued ahead of it in the mempool. Cached server side for 5 seconds.",
         "parameters": [
           { "name": "hash", "in": "path", "required": true, "description": "Transaction hash: 0x followed by 128 hex characters.", "schema": { "type": "string", "pattern": "^0x[0-9a-fA-F]{128}$" } }
         ],
@@ -1054,7 +1054,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "etaSec": { "type": "number", "nullable": true, "description": "Estimated seconds until inclusion, at minimum one average block time. Null when block timing is unavailable." },
+                    "etaSec": { "type": "number", "nullable": true, "description": "Estimated seconds until inclusion: the wait to the next slot boundary after the newest block, plus one slot for each full block of higher-priced gas queued ahead (bounded at 32 blocks). Null when block timing is unavailable, the newest block is more than 10 slots old, or belowBaseFee is true." },
+                    "blocksAhead": { "type": "integer", "description": "Blocks expected before inclusion, counting the including block. 0 when no estimate is given." },
+                    "belowBaseFee": { "type": "boolean", "description": "True when the transaction's max fee per gas is below the newest block's base fee, so it cannot be included until the base fee drops." },
                     "avgBlockTimeSec": { "type": "number", "nullable": true, "description": "Mean interval between recent blocks, falling back to the stored seconds per slot. Null when both are unavailable." },
                     "avgGasUsedHex": { "type": "string", "description": "0x-prefixed hex." },
                     "pendingCount": { "type": "integer" },
