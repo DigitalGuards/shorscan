@@ -29,7 +29,12 @@ const transaction: PendingTransaction = {
   type: '0x2',
 };
 
-function render(overrides: Partial<PendingTransaction> = {}, targetContract?: ContractMeta, etaSec?: number | null) {
+function render(
+  overrides: Partial<PendingTransaction> = {},
+  targetContract?: ContractMeta,
+  etaSec?: number | null,
+  belowBaseFee = false
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (etaSec !== undefined) {
     client.setQueryData(['pending-tx-eta', transaction.hash], {
@@ -37,6 +42,7 @@ function render(overrides: Partial<PendingTransaction> = {}, targetContract?: Co
       avgBlockTimeSec: etaSec,
       pendingCount: 7,
       medianGasPriceHex: transaction.gasPrice,
+      belowBaseFee,
     });
   }
   const html = renderToStaticMarkup(
@@ -62,6 +68,13 @@ it.each([null, 60])('keeps mempool data available with ETA %s', (etaSec) => {
   } else {
     expect(html).toContain('Next inclusion ~1:00');
   }
+});
+
+it('says when the max fee is below the base fee and gives no countdown', () => {
+  const html = render({}, undefined, null, true);
+  expect(html).toContain('Waiting: max fee below the current base fee');
+  expect(html).not.toContain('Next inclusion');
+  expect(render({}, undefined, 60)).not.toContain('below the current base fee');
 });
 
 it('shares the mined detail card and flow while clearly preserving pending status', () => {

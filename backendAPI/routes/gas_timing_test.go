@@ -67,10 +67,13 @@ func TestGasAndPendingETARoutesWithOptionalTiming(t *testing.T) {
 				if _, err := configs.BlocksCollection.DeleteMany(ctx, bson.M{}); err != nil {
 					t.Fatal(err)
 				}
+				// The newest block is a few seconds old, so the slot-boundary
+				// estimate sees a live head.
+				firstTs := time.Now().Unix() - 5 - int64(blocks-1)*90
 				for i := 0; i < blocks; i++ {
 					_, err := configs.BlocksCollection.InsertOne(ctx, bson.M{
 						"blockNumberInt": i + 1, "ingestionState": "complete",
-						"result": bson.M{"number": fmt.Sprintf("0x%x", i+1), "timestamp": fmt.Sprintf("0x%x", 1700000000+i*90), "gasused": "0x5208", "gaslimit": "0x100000", "transactions": bson.A{bson.M{"hash": hash, "gasprice": "0x2"}}},
+						"result": bson.M{"number": fmt.Sprintf("0x%x", i+1), "timestamp": fmt.Sprintf("0x%x", firstTs+int64(i)*90), "gasused": "0x5208", "gaslimit": "0x100000", "transactions": bson.A{bson.M{"hash": hash, "gasprice": "0x2"}}},
 					})
 					if err != nil {
 						t.Fatal(err)
@@ -108,9 +111,18 @@ func TestGasAndPendingETARoutesWithOptionalTiming(t *testing.T) {
 						t.Fatalf("gas data lost: %v", body)
 					}
 					if strings.HasPrefix(path, "/pending-tx-eta/") {
+						// The ETA needs a head block and a slot length: the
+						// stored one (60) or the observed gap (90). It is the
+						// wait to the next slot boundary, inside one slot here.
+						slot := 0.0
+						if blocks >= 1 && known {
+							slot = 60
+						} else if blocks >= 2 {
+							slot = 90
+						}
 						eta, present := body["etaSec"]
-						if !present || (expected == nil && eta != nil) || (expected != nil && (eta == nil || eta.(float64) < expected.(float64))) {
-							t.Fatalf("ETA=%v, block time=%v", eta, expected)
+						if !present || (slot == 0 && eta != nil) || (slot > 0 && (eta == nil || eta.(float64) <= 0 || eta.(float64) > slot)) {
+							t.Fatalf("ETA=%v, slot=%v", eta, slot)
 						}
 						if body["gasAheadHex"] != "0x5208" || body["yourGasPriceHex"] != "0x2" {
 							t.Fatalf("transaction data lost: %v", body)
