@@ -125,6 +125,25 @@ func CleanupOldPendingTransactions(maxAge, minedMaxAge time.Duration) error {
 	return nil
 }
 
+// DeleteUnseenPendingTransaction removes one pending row whose lastSeen is
+// older than cutoff. The status and lastSeen conditions sit in the delete
+// filter, so a row that a newer mempool poll refreshed, or that was tombstoned
+// as mined, is left alone. Returns true when a row was removed.
+func DeleteUnseenPendingTransaction(hash string, cutoff time.Time) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	result, err := configs.PendingTransactionsCollections.DeleteOne(ctx, bson.M{
+		"_id":      hash,
+		"status":   "pending",
+		"lastSeen": bson.M{"$lt": cutoff},
+	})
+	if err != nil {
+		return false, err
+	}
+	return result.DeletedCount == 1, nil
+}
+
 // GetAllPendingTransactionHashes returns all pending transaction hashes
 func GetAllPendingTransactionHashes() ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

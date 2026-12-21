@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -27,7 +28,54 @@ const (
 	// race (bounded by MEMPOOL_SYNC_INTERVAL); 1h is a generous margin and
 	// stops mined rows from lingering for the full MAX_PENDING_AGE.
 	MAX_MINED_TOMBSTONE_AGE = 1 * time.Hour
+	// UNSEEN_PENDING_GRACE is how long a pending row may be missing from
+	// complete txpool snapshots before the verifier removes it. A transaction
+	// that leaves the node's pool without being mined (a same-nonce sibling
+	// was mined, the pool evicted it, or it was replaced) is never reported
+	// again, so without this it stayed listed until MAX_PENDING_AGE.
+	UNSEEN_PENDING_GRACE = 5 * time.Minute
 )
+
+// lastCompleteMempoolPoll holds the UnixNano start time of the most recent
+// txpool_content poll whose snapshot was fully written to the database. Zero
+// means no complete poll yet (startup, initial sync, node unreachable), and
+// then nothing is removed as unseen.
+var lastCompleteMempoolPoll atomic.Int64
+
+func recordCompleteMempoolPoll(start time.Time) {
+	lastCompleteMempoolPoll.Store(start.UnixNano())
+}
+
+// unseenPendingCutoff returns the lastSeen bound below which a pending row was
+// absent from a complete txpool snapshot for at least the grace period. ok is
+// false while no complete snapshot has been recorded.
+func unseenPendingCutoff(lastPoll int64, grace time.Duration) (cutoff time.Time, ok bool) {
+	if lastPoll == 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(0, lastPoll).Add(-grace), true
+}
+
+// dropUnseenPendingTransaction removes a pending row that the node no longer
+// reports and that has no receipt. The delete filter re-checks status and
+// lastSeen atomically, so a row refreshed by a newer poll is kept.
+func dropUnseenPendingTransaction(
+	hash string,
+	receipt *models.TransactionReceipt,
+	cutoff time.Time,
+	ok bool,
+	deleteUnseen func(string, time.Time) (bool, error),
+) (bool, error) {
+	if !ok {
+		return false, nil
+	}
+	// A receipt or block reference means the node saw it mined; the block
+	// path or the next verification run tombstones it.
+	if receipt != nil && (receipt.Result.Status != "" || receipt.Result.BlockNumber != "") {
+		return false, nil
+	}
+	return deleteUnseen(hash, cutoff)
+}
 
 type pendingVerificationOperations struct {
 	withMutationLock     func(func() error) error
@@ -206,9 +254,12 @@ func UpdatePendingTransactionsInBlock(block *models.ZondDatabaseBlock) error {
 
 // processTxPoolGroup upserts all transactions from a single txpool group (pending or
 // queued). It sets Status, LastSeen, From, and Nonce on each transaction before
-// writing to the database, and returns the number of successfully upserted records.
-func processTxPoolGroup(txGroup map[string]map[string]models.PendingTransaction, now time.Time) int {
-	count := 0
+// writing to the database, and returns the number of successful and failed upserts.
+func processTxPoolGroup(
+	txGroup map[string]map[string]models.PendingTransaction,
+	now time.Time,
+	upsert func(*models.PendingTransaction) error,
+) (count int, failed int) {
 	for address, nonceTxs := range txGroup {
 		for nonce, tx := range nonceTxs {
 			tx.Status = "pending"
@@ -219,7 +270,8 @@ func processTxPoolGroup(txGroup map[string]map[string]models.PendingTransaction,
 			if tx.Nonce == "" {
 				tx.Nonce = nonce
 			}
-			if err := db.UpsertPendingTransaction(&tx); err != nil {
+			if err := upsert(&tx); err != nil {
+				failed++
 				configs.Logger.Error("Failed to upsert pending transaction",
 					zap.String("hash", tx.Hash),
 					zap.Error(err))
@@ -228,7 +280,16 @@ func processTxPoolGroup(txGroup map[string]map[string]models.PendingTransaction,
 			}
 		}
 	}
-	return count
+	return count, failed
+}
+
+// isCompleteTxPoolSnapshot reports whether a parsed txpool_content answer
+// carried a pool (an empty pool still has both maps) and every row was written.
+func isCompleteTxPoolSnapshot(resp *models.TxPoolContentResponse, failed int) bool {
+	if resp == nil || failed > 0 {
+		return false
+	}
+	return resp.Result.Pending != nil || resp.Result.Queued != nil
 }
 
 // syncMempool fetches and processes pending transactions from the mempool
@@ -239,6 +300,10 @@ func syncMempool() error {
 		configs.Logger.Debug("Skipping mempool sync, initial block sync still in progress")
 		return nil
 	}
+
+	// The snapshot moment is the request time: every row the node reports is
+	// written with a lastSeen after it, so a row older than this was absent.
+	pollStart := time.Now()
 
 	// Get pending transactions from node via txpool_content
 	response := rpc.GetPendingTransactions()
@@ -260,8 +325,13 @@ func syncMempool() error {
 
 	// Process pending transactions from txpool_content format
 	// txpool_content returns: {"pending": {"address": {"nonce": tx}}, "queued": {...}}
-	count := processTxPoolGroup(txpoolResp.Result.Pending, now)
-	count += processTxPoolGroup(txpoolResp.Result.Queued, now)
+	count, failed := processTxPoolGroup(txpoolResp.Result.Pending, now, db.UpsertPendingTransaction)
+	queuedCount, queuedFailed := processTxPoolGroup(txpoolResp.Result.Queued, now, db.UpsertPendingTransaction)
+	count += queuedCount
+	failed += queuedFailed
+	if isCompleteTxPoolSnapshot(&txpoolResp, failed) {
+		recordCompleteMempoolPoll(pollStart)
+	}
 
 	if count > 0 {
 		configs.Logger.Info("Synced pending transactions",
@@ -296,7 +366,9 @@ func verifyPendingTransactions() error {
 		countCanonicalBlocks: countCompletedCanonicalReceiptBlocks,
 		markMined:            markPendingTransactionMined,
 	}
+	cutoff, cutoffOK := unseenPendingCutoff(lastCompleteMempoolPoll.Load(), UNSEEN_PENDING_GRACE)
 	tombstonedCount := 0
+	droppedCount := 0
 	var errs []error
 	for _, hash := range hashes {
 		// Receipt preparation stays outside the canonical mutation lock. The
@@ -314,6 +386,24 @@ func verifyPendingTransactions() error {
 			errs = append(errs, err)
 			continue
 		}
+		if !tombstoned {
+			dropped, dropErr := dropUnseenPendingTransaction(
+				hash, receipt, cutoff, cutoffOK, db.DeleteUnseenPendingTransaction)
+			if dropErr != nil {
+				configs.Logger.Warn("Failed to remove unseen pending tx",
+					zap.String("hash", hash),
+					zap.Error(dropErr))
+				errs = append(errs, dropErr)
+				continue
+			}
+			if dropped {
+				droppedCount++
+				configs.Logger.Info("Removed pending tx the node no longer reports",
+					zap.String("hash", hash),
+					zap.Time("cutoff", cutoff))
+				continue
+			}
+		}
 		if tombstoned {
 			tombstonedCount++
 			configs.Logger.Info("Tombstoned mined transaction in pending",
@@ -328,9 +418,10 @@ func verifyPendingTransactions() error {
 		}
 	}
 
-	if tombstonedCount > 0 {
+	if tombstonedCount > 0 || droppedCount > 0 {
 		configs.Logger.Info("Pending transaction verification complete",
 			zap.Int("tombstoned", tombstonedCount),
+			zap.Int("dropped", droppedCount),
 			zap.Int("total", len(hashes)))
 	}
 
