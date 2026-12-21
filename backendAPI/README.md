@@ -166,7 +166,7 @@ pm2 start ./backendAPI.exe --name "handler"
 |----------|--------|-------------|
 | `/pending-transactions` | GET | Paginated mempool transactions. Query: `page`, `limit` |
 | `/pending-transaction/:hash` | GET | Single pending transaction. Returns 404 if mined or not found |
-| `/pending-tx-eta/:hash` | GET | Inclusion-ETA for one pending tx: `etaSec`, `avgBlockTimeSec`, `pendingCount`, `gasAheadHex`, `medianGasPriceHex`, `yourGasPriceHex`. Returns 404 once the tx is mined |
+| `/pending-tx-eta/:hash` | GET | Inclusion-ETA for one pending tx: `etaSec` (next slot boundary after the newest block, plus one slot per full block of higher-priced gas ahead), `blocksAhead`, `belowBaseFee`, `avgBlockTimeSec`, `pendingCount`, `gasAheadHex`, `medianGasPriceHex`, `yourGasPriceHex`. Returns 404 once the tx is mined |
 
 ### Gas
 | Endpoint | Method | Description |

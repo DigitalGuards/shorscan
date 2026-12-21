@@ -57,6 +57,7 @@ interface EtaResponse {
   gasAheadHex: string;
   medianGasPriceHex: string;
   yourGasPriceHex: string;
+  belowBaseFee: boolean;
 }
 
 function parseEtaResponse(raw: unknown): EtaResponse | null {
@@ -69,6 +70,7 @@ function parseEtaResponse(raw: unknown): EtaResponse | null {
     gasAheadHex: typeof raw.gasAheadHex === 'string' ? raw.gasAheadHex : '0x0',
     medianGasPriceHex: typeof raw.medianGasPriceHex === 'string' ? raw.medianGasPriceHex : '0x0',
     yourGasPriceHex: typeof raw.yourGasPriceHex === 'string' ? raw.yourGasPriceHex : '0x0',
+    belowBaseFee: raw.belowBaseFee === true,
   };
 }
 
@@ -330,6 +332,9 @@ export default function PendingTransactionView({
                   ? `Next inclusion ~${formatElapsed(etaRemaining)}`
                   : 'Any moment now…'}
               </Badge>
+            )}
+            {etaQuery.data?.belowBaseFee && (
+              <Badge variant="warning">Waiting: max fee below the current base fee</Badge>
             )}
             {typeof etaQuery.data?.pendingCount === 'number' && (
               <Badge variant="neutral">Mempool: {etaQuery.data.pendingCount}</Badge>

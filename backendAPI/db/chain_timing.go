@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -71,4 +72,18 @@ func (stats BlockStats) BlockTimeSeconds() *float64 {
 		return nil
 	}
 	return &stats.AvgBlockTimeSec
+}
+
+// SlotSeconds returns the chain's slot length: the stored seconds per slot
+// when the synchroniser recorded it, else the observed mean block interval
+// rounded to whole seconds. Missed slots stretch the mean, so the stored
+// value is preferred. Zero when neither is known.
+func SlotSeconds(ctx context.Context, stats BlockStats) int64 {
+	if timing, err := getChainTiming(ctx); err == nil {
+		return timing.SecondsPerSlot
+	}
+	if stats.AvgBlockTimeSec > 0 {
+		return int64(math.Round(stats.AvgBlockTimeSec))
+	}
+	return 0
 }

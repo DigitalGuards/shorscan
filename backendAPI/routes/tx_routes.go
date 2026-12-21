@@ -2,6 +2,7 @@ package routes
 
 import (
 	"backendAPI/db"
+	"backendAPI/hexutil"
 	"backendAPI/models"
 	"context"
 	"encoding/json"
@@ -510,6 +511,15 @@ func handleTransactions(c *gin.Context) {
 
 var errPendingTxNotFound = errors.New("pending transaction not found")
 
+// hexToBigInt parses 0x-prefixed hex, reading empty or malformed input as 0.
+func hexToBigInt(s string) *big.Int {
+	b, err := hexutil.ParseBig(s)
+	if err != nil {
+		return new(big.Int)
+	}
+	return b
+}
+
 // handlePendingTxETA serves GET /pending-tx-eta/:hash, a best-effort
 // inclusion ETA for one pending tx, plus the supporting numbers (avg block
 // time, avg gas usage, mempool size, median gasPrice, gas-ahead sum). The
@@ -546,27 +556,27 @@ func handlePendingTxETA(c *gin.Context) {
 		}
 		mp := db.ComputeMempoolStatsFor(mempool, tx.GasPrice)
 
-		// ETA = ceil(gasAhead / avgGasUsed) * avgBlockTime.
-		avgGas := blockStats.AvgGasUsed
-		if avgGas.Sign() <= 0 {
-			avgGas = big.NewInt(1)
+		// Next slot boundary after the newest block, plus one slot per full
+		// block of higher-priced gas queued ahead (see db.EstimateInclusion).
+		feeCap := tx.GasPrice
+		if tx.MaxFeePerGas != "" {
+			feeCap = tx.MaxFeePerGas
 		}
-		// Integer ceil-division: (a + b - 1) / b.
-		num := new(big.Int).Add(mp.GasAhead, new(big.Int).Sub(avgGas, big.NewInt(1)))
-		blocksAhead := new(big.Int).Quo(num, avgGas).Int64()
-		etaSec := float64(blocksAhead) * blockStats.AvgBlockTimeSec
-		// At minimum one block-time of wait, gasAhead = 0 still means we
-		// wait for the next block to be produced.
-		if etaSec < blockStats.AvgBlockTimeSec {
-			etaSec = blockStats.AvgBlockTimeSec
-		}
-		var knownETA *float64
-		if blockStats.AvgBlockTimeSec > 0 {
-			knownETA = &etaSec
-		}
+		est := db.EstimateInclusion(
+			mp.GasAhead,
+			hexToBigInt(tx.Gas),
+			blockStats.AvgGasLimit,
+			hexToBigInt(feeCap),
+			blockStats.LastBaseFee,
+			blockStats.LastTimestamp,
+			db.SlotSeconds(timingCtx, blockStats),
+			time.Now().Unix(),
+		)
 
 		return gin.H{
-			"etaSec":            knownETA,
+			"etaSec":            est.EtaSec,
+			"blocksAhead":       est.BlocksAhead,
+			"belowBaseFee":      est.BelowBaseFee,
 			"avgBlockTimeSec":   blockStats.BlockTimeSeconds(),
 			"avgGasUsedHex":     "0x" + blockStats.AvgGasUsed.Text(16),
 			"pendingCount":      mp.Count,

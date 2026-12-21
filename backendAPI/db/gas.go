@@ -101,6 +101,11 @@ type BlockStats struct {
 	LastNumberHex   string
 	LastGasUsedHex  string
 	LastGasLimitHex string
+	// LastTimestamp is the newest sampled block's timestamp in unix seconds,
+	// zero when unknown. LastBaseFee is that block's base fee, zero when the
+	// block carries none.
+	LastTimestamp int64
+	LastBaseFee   *big.Int
 	// MedianTxGasPrice is the median of every `gasprice` across every tx in
 	// the sample window. Zero when no block in the window contained txs.
 	MedianTxGasPrice *big.Int
@@ -113,11 +118,16 @@ func ComputeBlockStats(samples []BlockGasSample) BlockStats {
 		AvgGasUsed:       big.NewInt(0),
 		AvgGasLimit:      big.NewInt(0),
 		MedianTxGasPrice: big.NewInt(0),
+		LastBaseFee:      big.NewInt(0),
 	}
 	if len(samples) == 0 {
 		return stats
 	}
 	stats.LastNumberHex = samples[0].Result.Number
+	if ts := hexToBig(samples[0].Result.Timestamp); ts.IsInt64() {
+		stats.LastTimestamp = ts.Int64()
+	}
+	stats.LastBaseFee = hexToBig(samples[0].Result.BaseFeePerGas)
 	stats.LastGasUsedHex = samples[0].Result.GasUsed
 	stats.LastGasLimitHex = samples[0].Result.GasLimit
 
@@ -162,6 +172,70 @@ func ComputeBlockStats(samples []BlockGasSample) BlockStats {
 		}
 	}
 	return stats
+}
+
+// maxInclusionBlocks bounds the queue-position estimate so a crowded or
+// malformed mempool can never produce an hours-long countdown.
+const maxInclusionBlocks = 32
+
+// staleHeadSlots is how many slot lengths the newest indexed block may lag
+// the clock before the slot-boundary estimate is withheld.
+const staleHeadSlots = 10
+
+// InclusionEstimate is the outcome of EstimateInclusion. EtaSec is nil when
+// no honest estimate exists: unknown timing, a stale head, or a fee cap below
+// the latest base fee (BelowBaseFee is then true).
+type InclusionEstimate struct {
+	EtaSec       *float64
+	BlocksAhead  int64
+	BelowBaseFee bool
+}
+
+// EstimateInclusion predicts when a pending tx lands. Blocks are produced on
+// slot boundaries, so the first chance is the next boundary after the newest
+// block (lastBlockTs + k*slotSec). Gas queued ahead at a higher price, plus
+// the tx's own gas, fills blocks up to the block gas limit; every full block
+// before ours adds one more slot. A fee cap below the newest base fee cannot
+// be included until the base fee drops, so no countdown is given.
+func EstimateInclusion(gasAhead, ownGas, gasLimit, feeCap, baseFee *big.Int, lastBlockTs, slotSec, now int64) InclusionEstimate {
+	var est InclusionEstimate
+	if baseFee != nil && baseFee.Sign() > 0 && feeCap != nil && feeCap.Cmp(baseFee) < 0 {
+		est.BelowBaseFee = true
+		return est
+	}
+	if slotSec <= 0 || lastBlockTs <= 0 {
+		return est
+	}
+	since := now - lastBlockTs
+	if since < 0 {
+		since = 0
+	}
+	if since > staleHeadSlots*slotSec {
+		return est
+	}
+	untilNext := slotSec - since%slotSec
+
+	est.BlocksAhead = 1
+	if gasLimit != nil && gasLimit.Sign() > 0 {
+		need := new(big.Int)
+		if gasAhead != nil {
+			need.Add(need, gasAhead)
+		}
+		if ownGas != nil {
+			need.Add(need, ownGas)
+		}
+		// Integer ceil-division: (a + b - 1) / b.
+		need.Add(need, new(big.Int).Sub(gasLimit, bigOne))
+		blocks := need.Quo(need, gasLimit)
+		if !blocks.IsInt64() || blocks.Int64() > maxInclusionBlocks {
+			est.BlocksAhead = maxInclusionBlocks
+		} else if blocks.Int64() > 1 {
+			est.BlocksAhead = blocks.Int64()
+		}
+	}
+	eta := float64(untilNext + (est.BlocksAhead-1)*slotSec)
+	est.EtaSec = &eta
+	return est
 }
 
 // MempoolSample is the minimal projection we need from each pending tx.
