@@ -1857,7 +1857,9 @@ func UpdateBlockSizeCollection() error {
 	defer cancel()
 
 	// Sort newest-first on the indexed numeric blockNumberInt and cap the window
-	// so memory stays bounded even on long chains.
+	// so memory stays bounded even on long chains. Rows are stored in that order,
+	// the reader sorts by timestamp. A second $sort here would hold every block
+	// of the window in memory together with all its transactions.
 	pipeline := []bson.M{
 		{
 			"$match": bson.M{"ingestionState": BlockIngestionComplete},
@@ -1867,9 +1869,6 @@ func UpdateBlockSizeCollection() error {
 		},
 		{
 			"$limit": blockSizeHistoryLimit,
-		},
-		{
-			"$sort": bson.M{"blockNumberInt": 1},
 		},
 		{
 			"$project": bson.M{
