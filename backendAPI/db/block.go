@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -233,16 +234,19 @@ func CountBlocksNetwork() (int64, error) {
 	return count, nil
 }
 
+// blockSizePoints caps the block-size series. It is well past what a chart
+// shows; the collection itself holds up to 10,000 rows.
+const blockSizePoints = 2000
+
+// ReturnBlockSizes returns the newest block-size samples, oldest first.
 func ReturnBlockSizes() ([]primitive.M, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Cap the result set: averageBlockSize grows without bound as the syncer
-	// appends time-series rows, and this feeds a chart that only renders a
-	// finite window. 2000 points is well past what any chart shows.
+	// Newest first together with the limit, so the cap drops the oldest rows.
 	opts := options.Find().
-		SetSort(primitive.D{{Key: "timestamp", Value: 1}}).
-		SetLimit(2000)
+		SetSort(primitive.D{{Key: "timestamp", Value: -1}}).
+		SetLimit(blockSizePoints)
 
 	cursor, err := configs.BlockSizesCollection.Find(ctx, primitive.D{}, opts)
 	if err != nil {
@@ -253,6 +257,7 @@ func ReturnBlockSizes() ([]primitive.M, error) {
 	if err = cursor.All(ctx, &episodes); err != nil {
 		log.Printf("error decoding block sizes: %v", err)
 	}
+	slices.Reverse(episodes)
 
 	return episodes, err
 }
