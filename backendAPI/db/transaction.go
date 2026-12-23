@@ -649,9 +649,17 @@ func GetTransactionByHash(hash string) (*models.Transaction, error) {
 		normalizedHash = "0x" + normalizedHash
 	}
 
-	var transfer models.Transfer
+	// Only the two fields used below: a transfer row holds value and paidFees
+	// as numbers, which models.Transfer cannot decode.
+	var transfer struct {
+		TxHash      string `bson:"txHash"`
+		BlockNumber string `bson:"blockNumber"`
+	}
 	pipeline := canonicalCompanionPipeline(bson.M{"txHash": normalizedHash})
-	pipeline = append(pipeline, bson.M{"$limit": 1})
+	pipeline = append(pipeline,
+		bson.M{"$limit": 1},
+		bson.M{"$project": bson.M{"txHash": 1, "blockNumber": 1}},
+	)
 	cursor, err := collection.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err

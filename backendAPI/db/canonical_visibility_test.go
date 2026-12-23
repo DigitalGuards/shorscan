@@ -240,6 +240,7 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 		mustInsert(configs.TransferCollections, bson.M{
 			"from": holder, "to": other, "txHash": fixture.hash,
 			"blockTimestamp": fixture.timestamp, "blockNumber": fixture.block,
+			"value": 1.5, "paidFees": 0.000021, // numbers, as the syncer stores them
 		})
 		mustInsert(configs.TokenBalancesCollection, bson.M{
 			"contractAddress": contractComplete, "holderAddress": holder,
@@ -356,7 +357,8 @@ func TestCanonicalVisibilityAgainstMongo(t *testing.T) {
 	if pending, err := GetTransactionByHash(hashPending); err != nil || pending != nil {
 		t.Fatalf("pending transfer lookup = %#v, err %v", pending, err)
 	}
-	if complete, err := GetTransactionByHash(hashComplete); err != nil || complete == nil {
+	if complete, err := GetTransactionByHash(hashComplete); err != nil || complete == nil ||
+		complete.Hash != hashComplete || complete.BlockNumber != "1" {
 		t.Fatalf("complete transfer lookup = %#v, err %v", complete, err)
 	}
 
