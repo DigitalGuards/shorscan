@@ -732,7 +732,7 @@
         "tags": ["Blocks"],
         "operationId": "getBlockSizes",
         "summary": "Block size time series",
-        "description": "Precomputed block size samples for charts: the newest 2000 blocks, sorted by timestamp ascending. Cached server side for 30 seconds.",
+        "description": "Precomputed block size samples for charts, sorted by timestamp ascending and capped at 2000 points. Cached server side for 30 seconds.",
         "responses": {
           "200": {
             "description": "Block size samples.",
