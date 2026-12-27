@@ -680,13 +680,13 @@ export default function TokenContractView({
             <div className="bg-background-tertiary rounded-lg p-3 md:p-4">
               <div className="text-xs md:text-sm text-text-secondary mb-1">Holders</div>
               <div className="text-sm md:text-base font-semibold text-text-primary">
-                {tokenInfo ? tokenInfo.holderCount.toLocaleString() : '-'}
+                {tokenInfo ? tokenInfo.holderCount.toLocaleString('en-US') : '-'}
               </div>
             </div>
             <div className="bg-background-tertiary rounded-lg p-3 md:p-4">
               <div className="text-xs md:text-sm text-text-secondary mb-1">Transfers</div>
               <div className="text-sm md:text-base font-semibold text-text-primary">
-                {tokenInfo ? tokenInfo.transferCount.toLocaleString() : '-'}
+                {tokenInfo ? tokenInfo.transferCount.toLocaleString('en-US') : '-'}
               </div>
             </div>
             <div className="bg-background-tertiary rounded-lg p-3 md:p-4">
@@ -733,7 +733,7 @@ export default function TokenContractView({
                   <div className="text-xs md:text-sm text-text-secondary mb-1">Contract Size</div>
                   <div className="text-sm text-text-secondary">
                     {contractData.contractCode
-                      ? `${bytecodeSize(contractData.contractCode).toLocaleString()} bytes`
+                      ? `${bytecodeSize(contractData.contractCode).toLocaleString('en-US')} bytes`
                       : '-'}
                   </div>
                 </div>
@@ -809,7 +809,7 @@ export default function TokenContractView({
                           href={`/block/${creationBlock}`}
                           className="text-accent hover:text-accent-hover text-sm"
                         >
-                          {parseInt(creationBlock, 16).toLocaleString()}
+                          {parseInt(creationBlock, 16).toLocaleString('en-US')}
                         </Link>
                       );
                     })()}
@@ -830,7 +830,7 @@ export default function TokenContractView({
                     <div className="text-xs md:text-sm text-text-secondary">Gas Used</div>
                     <div className="text-sm text-text-secondary">
                       {creationTx?.GasUsed
-                        ? parseInt(creationTx.GasUsed, 16).toLocaleString()
+                        ? parseInt(creationTx.GasUsed, 16).toLocaleString('en-US')
                         : '-'}
                     </div>
                   </div>

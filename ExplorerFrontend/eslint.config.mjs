@@ -75,6 +75,12 @@ const eslintConfig = [
           message:
             'Set gcTime through browserGcTime() from app/lib/queryCache. A finite gcTime on the server keeps every rendered page in memory until its timer fires.',
         },
+        {
+          selector:
+            ':matches(CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.length=0], CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/] > Identifier.arguments[name="undefined"]:first-child)',
+          message:
+            "Name the locale: 'en-US' for numbers, TimeDisplay for dates. Without it the server and the visitor's browser write different text, and React has to draw the page again.",
+        },
       ],
     },
   },

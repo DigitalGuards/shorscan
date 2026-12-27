@@ -199,7 +199,7 @@ export default function TransactionsList({
                               href={`/block/${blockNum}`}
                               className="text-accent hover:text-accent-hover hover:underline tabular-nums text-xs"
                             >
-                              {blockNum.toLocaleString()}
+                              {blockNum.toLocaleString('en-US')}
                             </Link>
                           ) : (
                             <span className="text-text-muted text-xs">-</span>

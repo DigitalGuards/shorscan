@@ -136,7 +136,7 @@ export default function ValidatorStatusChart({
             fontWeight="bold"
             dy="-0.2em"
           >
-            {total.toLocaleString()}
+            {total.toLocaleString('en-US')}
           </text>
           <text
             textAnchor="middle"
@@ -156,7 +156,7 @@ export default function ValidatorStatusChart({
             key={item.label}
             role="listitem"
             tabIndex={0}
-            aria-label={`${item.label}: ${item.value.toLocaleString()} validators`}
+            aria-label={`${item.label}: ${item.value.toLocaleString('en-US')} validators`}
             className={`flex items-center gap-2 cursor-pointer transition-opacity ${
               active && active.label !== item.label ? 'opacity-50' : ''
             }`}
@@ -170,7 +170,7 @@ export default function ValidatorStatusChart({
               style={{ backgroundColor: item.color }}
             />
             <span className="text-sm text-text-secondary">
-              {item.label}: {item.value.toLocaleString()}
+              {item.label}: {item.value.toLocaleString('en-US')}
             </span>
           </div>
         ))}
@@ -187,7 +187,7 @@ export default function ValidatorStatusChart({
             <span className="text-text-secondary font-medium">{active.label}</span>
           </div>
           <div className="text-xl font-semibold text-text-primary mt-1">
-            {active.value.toLocaleString()}
+            {active.value.toLocaleString('en-US')}
           </div>
           <div className="text-sm text-text-secondary">
             {((active.value / total) * 100).toFixed(1)}% of total

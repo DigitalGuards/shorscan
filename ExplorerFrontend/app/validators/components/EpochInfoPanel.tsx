@@ -67,25 +67,25 @@ export default function EpochInfoPanel({ epochInfo, loading }: EpochInfoPanelPro
         <div className="well p-3 min-w-0">
           <span className="kpi-label block mb-1">Current Epoch</span>
           <p className="font-display text-lg sm:text-xl font-semibold text-text-primary tabular-nums truncate">
-            {parseInt(epochInfo.headEpoch).toLocaleString()}
+            {parseInt(epochInfo.headEpoch).toLocaleString('en-US')}
           </p>
         </div>
         <div className="well p-3 min-w-0">
           <span className="kpi-label block mb-1">Current Slot</span>
           <p className="font-display text-lg sm:text-xl font-semibold text-text-primary tabular-nums truncate">
-            {parseInt(epochInfo.headSlot).toLocaleString()}
+            {parseInt(epochInfo.headSlot).toLocaleString('en-US')}
           </p>
         </div>
         <div className="well p-3 min-w-0">
           <span className="kpi-label block mb-1">Finalized</span>
           <p className="font-display text-lg sm:text-xl font-semibold text-success tabular-nums truncate">
-            {parseInt(epochInfo.finalizedEpoch).toLocaleString()}
+            {parseInt(epochInfo.finalizedEpoch).toLocaleString('en-US')}
           </p>
         </div>
         <div className="well p-3 min-w-0">
           <span className="kpi-label block mb-1">Justified</span>
           <p className="font-display text-lg sm:text-xl font-semibold text-quantum tabular-nums truncate">
-            {parseInt(epochInfo.justifiedEpoch).toLocaleString()}
+            {parseInt(epochInfo.justifiedEpoch).toLocaleString('en-US')}
           </p>
         </div>
       </div>
