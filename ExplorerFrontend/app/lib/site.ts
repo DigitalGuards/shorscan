@@ -126,6 +126,13 @@ export function splitBrand(name: string = SITE_NAME): [string, string] {
 /** Which logo mark a build shows. */
 export type BrandMark = 'zond' | 'shor';
 
+/** A picture with its real size, for tags that state both. */
+export interface SizedImage {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** Icon files and manifest entries of one brand. Paths are site-absolute. */
 export interface BrandAssets {
   readonly mark: BrandMark;
@@ -137,8 +144,10 @@ export interface BrandAssets {
   /** Manifest icon sources, relative like the web manifest lists them. */
   readonly manifestIco: string;
   readonly manifestPng512: string;
-  /** Share card for OpenGraph and Twitter, 1200x630. */
+  /** Share card for X, which cuts pictures to about 1.91:1. 1200x630. */
   readonly ogImage: string;
+  /** Picture under a shared link in chats like Discord, which show it in its own shape. */
+  readonly linkBanner: SizedImage;
   /** Monochrome Safari pinned-tab icon. */
   readonly maskIcon: string;
   /** Large PNG logo (site-absolute) used as the structured-data logo. */
@@ -159,6 +168,7 @@ const ZOND_ASSETS: BrandAssets = {
   manifestIco: 'favicon.ico',
   manifestPng512: 'logo512.png',
   ogImage: '/og-image.png',
+  linkBanner: { url: '/og-image.png', width: 1200, height: 630 },
   maskIcon: '/favis/safari-pinned-tab.svg',
   logoPng: '/logo512.png',
   eyebrowSuffix: ' · QRL 2.0 · Zond Network',
@@ -175,6 +185,7 @@ const SHOR_ASSETS: BrandAssets = {
   manifestIco: 'brand/shorscan/favicon.ico',
   manifestPng512: 'brand/shorscan/logo512.png',
   ogImage: '/brand/shorscan/og-image.png',
+  linkBanner: { url: '/brand/shorscan/og-banner.png', width: 1200, height: 315 },
   maskIcon: '/brand/shorscan/safari-pinned-tab.svg',
   logoPng: '/brand/shorscan/logo512.png',
   eyebrowSuffix: ' · QRL 2.0 · QRL Network',

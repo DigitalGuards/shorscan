@@ -2,13 +2,11 @@
 import { BRAND, SITE_NAME, SITE_ORIGIN } from '../site';
 import { Metadata } from 'next';
 
-// Shared social preview image. Purpose-made 1200x630 brand card in public/,
-// matching the recommended 1.91:1 aspect for summary_large_image.
-// metadataBase resolves the relative URL to the site origin.
-const OG_IMAGE = {
-  url: BRAND.ogImage,
-  width: 1200,
-  height: 630,
+// Pictures under a shared link. Chats read og:image and show it in its own shape,
+// so that one is flat; X reads twitter:image and cuts it to about 1.91:1, so that
+// one stays the 1200x630 card. metadataBase resolves the relative URLs to the site origin.
+const LINK_BANNER = {
+  ...BRAND.linkBanner,
   alt: `${SITE_NAME}, the QRL 2.0 blockchain explorer`,
 };
 
@@ -31,13 +29,13 @@ export const sharedMetadata: Partial<Metadata> = {
     type: 'website',
     locale: 'en_US',
     siteName: SITE_NAME,
-    images: [OG_IMAGE],
+    images: [LINK_BANNER],
   },
   twitter: {
     card: 'summary_large_image',
     creator: '@QRLedger',
     site: '@QRLedger',
-    images: [OG_IMAGE.url],
+    images: [BRAND.ogImage],
   },
   authors: [{ name: 'DigitalGuards', url: 'https://digitalguards.nl' }],
   robots: {

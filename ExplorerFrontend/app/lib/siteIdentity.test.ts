@@ -145,7 +145,7 @@ describe('default site identity', () => {
       twitter: { images: string[] };
       icons: { other: { url: string }[] };
     };
-    expect(shared.openGraph.images[0]?.url).toBe('/brand/shorscan/og-image.png');
+    expect(shared.openGraph.images.map((image) => image.url)).toEqual(['/brand/shorscan/og-banner.png']);
     expect(shared.twitter.images).toEqual(['/brand/shorscan/og-image.png']);
     expect(shared.icons.other[0]?.url).toBe('/brand/shorscan/safari-pinned-tab.svg');
     const org = (out.structuredData as { '@graph': { '@type': string; logo?: string }[] })['@graph'].find(
