@@ -2,7 +2,6 @@
 
 import { displayAddress } from '../lib/preferences';
 import { usePreferences } from './PreferencesProvider';
-import ShortAddress from './ShortAddress';
 
 /**
  * Preference-aware address label. The default middle mode renders the QIP-55
@@ -29,7 +28,12 @@ export default function AddressText({
       {label === address ? (
         address
       ) : (
-        <ShortAddress address={address} short={label} />
+        <>
+          <span className="sr-only">{address}</span>
+          <span aria-hidden="true" data-short-address>
+            {label}
+          </span>
+        </>
       )}
     </span>
   );

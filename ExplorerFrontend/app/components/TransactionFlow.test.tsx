@@ -25,7 +25,7 @@ describe('TransactionFlow', () => {
     for (const address of [transaction.from, transaction.to]) {
       expect(html).toContain(`href="/address/${address}"`);
       expect(html).toContain(`title="${address}"`);
-      expect(html).toContain(`class="sr-only select-none">${address}</span>`);
+      expect(html).toContain(`class="sr-only">${address}</span>`);
     }
     // Rows, full address from the sm breakpoint up, fingerprint below it.
     expect(html).not.toContain('rounded-xl');

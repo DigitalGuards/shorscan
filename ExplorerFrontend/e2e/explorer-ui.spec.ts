@@ -354,6 +354,53 @@ test('highlights activate only on addresses and clear over surrounding content',
   expect(await page.locator('[data-address-highlight]').count()).toBeGreaterThan(1);
 });
 
+test('a copied text holds every address once, and whole', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/transactions/1');
+  const cell = page.locator('tbody tr').first().locator('[data-explorer-address]');
+  const whole = (index: number) => cell.nth(index).getAttribute('title');
+  const [from, to] = [await whole(0), await whole(1)];
+  const copied = async (format = 'text/plain') => {
+    await page.keyboard.press('Control+C');
+    return page.evaluate(async (type) => {
+      const [item] = await navigator.clipboard.read();
+      return (await item.getType(type)).text();
+    }, format);
+  };
+  /** Selects from one character of a short form to one of another, then copies. */
+  const copy = async (start: [number, number], end: [number, number], format?: string) => {
+    await page.evaluate(
+      ([[first, at], [last, until]]) => {
+        const short = document.querySelectorAll('tbody tr:first-child [data-short-address]');
+        const place = (index: number, offset: number): [Node, number] => {
+          const text = short[index].firstChild as Text;
+          return [text, offset < 0 ? text.length : offset];
+        };
+        document.getSelection()?.setBaseAndExtent(...place(first, at), ...place(last, until));
+      },
+      [start, end] as const
+    );
+    return copied(format);
+  };
+
+  expect(await copy([0, 0], [0, -1])).toBe(from);
+  expect(await copy([0, 1], [0, 7])).toBe(from?.slice(1, 7));
+  // From the middle of one address to the middle of the next: both whole, and still a table.
+  expect((await copy([0, 4], [1, 4])).trim()).toBe(`${from}\t${to}`);
+  const second = await page.locator('tbody tr').first().locator('[data-short-address]').nth(1).textContent();
+  expect(await page.evaluate(() => document.getSelection()?.toString())).toContain(`${to}${second}`);
+  expect(await copy([0, 4], [1, 4], 'text/html')).toMatch(/<td[\s\S]*<td/);
+  // Beside an address, nothing of it is selected.
+  expect((await copy([0, -1], [1, -1])).trim()).toBe(to);
+  await expect(page.locator('html')).not.toHaveAttribute('data-copying');
+
+  // The header of an address page is short on a narrow screen. A browser adds line ends to a triple click.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto(`/address/${address}`);
+  await page.locator('[data-short-address]:visible').first().click({ clickCount: 3 });
+  expect((await copied()).toLowerCase()).toBe(address.toLowerCase());
+});
+
 test('the footer follows block content without a second viewport of padding', async ({ page }) => {
   await page.goto('/block/233635');
   await expect(page.getByText('Additional block details')).toBeVisible();
