@@ -72,8 +72,8 @@ export default async function EpochsPage({ params }: PageProps): Promise<JSX.Ele
   const data = await getEpochs(pageNumber);
 
   return (
-    <main>
+    <div>
       <EpochsClient initialData={data} initialPage={pageNumber} />
-    </main>
+    </div>
   );
 }

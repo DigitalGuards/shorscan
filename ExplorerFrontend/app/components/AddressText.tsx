@@ -30,7 +30,9 @@ export default function AddressText({
       ) : (
         <>
           <span className="sr-only">{address}</span>
-          <span aria-hidden="true">{label}</span>
+          <span aria-hidden="true" data-short-address>
+            {label}
+          </span>
         </>
       )}
     </span>

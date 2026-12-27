@@ -218,7 +218,7 @@ export default function EpochDetailClient({ epochId }: { epochId: string }): JSX
   const headEpoch = data ? parseInt(data.headEpoch) : 0;
 
   return (
-    <main className="page-content py-4 sm:py-6 lg:py-8" aria-labelledby="epoch-heading">
+    <section className="page-content py-4 sm:py-6 lg:py-8" aria-labelledby="epoch-heading">
       {/* Header with navigation */}
       <div className="flex items-center justify-between mb-4">
         <h1 id="epoch-heading" className="flex items-center gap-2 section-title">
@@ -363,6 +363,6 @@ export default function EpochDetailClient({ epochId }: { epochId: string }): JSX
           </div>
         </>
       )}
-    </main>
+    </section>
   );
 }

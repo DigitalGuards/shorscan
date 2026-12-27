@@ -34,8 +34,8 @@ export default async function SlashingsPage({
     notFound();
   const validatorIndex = validator === undefined ? undefined : BigInt(validator).toString();
   return (
-    <main>
+    <div>
       <SlashingsClient key={validatorIndex ?? 'network'} validatorIndex={validatorIndex} />
-    </main>
+    </div>
   );
 }

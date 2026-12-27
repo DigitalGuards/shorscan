@@ -57,6 +57,20 @@ describe("AiExplainCard provenance gate", () => {
     expect(stale).toContain("Explain with AI");
   });
 
+  it("shows the marks of the text as formatting", () => {
+    const html = renderToStaticMarkup(
+      <AiExplainCard
+        contractData={contractData({
+          aiExplanation: "**Purpose**\nA token with `pause()`.",
+          aiExplanationSourceDigest: SOURCE_DIGEST,
+        })}
+      />,
+    );
+    expect(html).toContain("<strong>Purpose</strong>");
+    expect(html).toContain(">pause()</code>");
+    expect(html).not.toContain("**");
+  });
+
   it("writes the date the same way on the server and in every browser", () => {
     const html = renderToStaticMarkup(
       <AiExplainCard

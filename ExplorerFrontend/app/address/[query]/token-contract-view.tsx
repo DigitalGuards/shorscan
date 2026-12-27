@@ -514,7 +514,8 @@ export default function TokenContractView({
   const addrShort = compactQrlAddress(address);
   const symbol = rawSymbol || addrShort;
   const name = metaName || rawName || addrShort;
-  const totalSupply = tokenInfo?.totalSupply ?? contractData.totalSupply ?? '0';
+  // A contract without totalSupply() is stored with an empty string.
+  const totalSupply = tokenInfo?.totalSupply || contractData.totalSupply || '0';
   const creatorAddress =
     creationTx?.From || tokenInfo?.creatorAddress || contractData.creatorAddress || '';
   const creationTxHash = tokenInfo?.creationTxHash || contractData.creationTransaction || '';
@@ -1282,9 +1283,9 @@ export default function TokenContractView({
                           </td>
                         </tr>
                       )}
-                      {visibleTransfers.map((transfer) => (
+                      {visibleTransfers.map((transfer, index) => (
                         <tr
-                          key={`${transfer.txHash}-${transfer.from}-${transfer.to}`}
+                          key={`${transfer.txHash}-${index}`}
                           className="hover:bg-surface-2"
                         >
                           <td className="px-4 py-3">

@@ -35,7 +35,7 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
   const isTokenContract = addressData.contract_code?.isToken === true;
 
   return (
-    <main>
+    <div>
       <h1 className="sr-only">
         {qnsName
           ? normalizeQnsName(resolvedParams.query)
@@ -52,6 +52,6 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
       ) : (
         <AddressView addressData={addressData} addressSegment={address} qnsName={qnsName} />
       )}
-    </main>
+    </div>
   );
 }

@@ -31,9 +31,9 @@ export const metadata: Metadata = {
 
 export default function UnitConverterPage(): JSX.Element {
   return (
-    <main aria-labelledby="converter-heading">
+    <section aria-labelledby="converter-heading">
       <h1 id="converter-heading" className="sr-only">QRL Unit Converter</h1>
       <ConverterClient />
-    </main>
+    </section>
   );
 }

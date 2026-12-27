@@ -78,13 +78,13 @@ export default async function ContractsPage(): Promise<JSX.Element> {
   const { response: initialData, total } = await getContracts();
 
   return (
-    <main aria-labelledby="contracts-heading">
+    <section aria-labelledby="contracts-heading">
       <h1 id="contracts-heading" className="sr-only">
         QRL 2.0 Smart Contracts
       </h1>
       <Suspense fallback={<div className="p-4 text-center">Loading contracts...</div>}>
         <ContractsWrapper initialData={initialData} totalContracts={total} />
       </Suspense>
-    </main>
+    </section>
   );
 }

@@ -939,6 +939,12 @@ select option {
   outline: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
+/* While the browser copies, only the whole form of an address goes along (AddressCopy). */
+[data-copying] [data-short-address] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .theme-preview {
   display: block;
   height: 76px;

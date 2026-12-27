@@ -31,9 +31,9 @@ export const metadata: Metadata = {
 
 export default function BalanceChecker(): JSX.Element {
   return (
-    <main aria-labelledby="checker-heading">
+    <section aria-labelledby="checker-heading">
       <h1 id="checker-heading" className="sr-only">Quanta Balance Checker</h1>
       <CheckerClient />
-    </main>
+    </section>
   );
 }

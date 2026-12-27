@@ -44,9 +44,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ValidatorDetailPage({ params }: PageProps): Promise<JSX.Element> {
   const { id } = await params;
   return (
-    <main aria-labelledby="validator-detail-heading">
+    <section aria-labelledby="validator-detail-heading">
       <h1 id="validator-detail-heading" className="sr-only">QRL 2.0 Validator #{id}</h1>
       <ValidatorDetailClient id={id} />
-    </main>
+    </section>
   );
 }
