@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -23,14 +25,18 @@ type fakeContractExplainer struct {
 	calls      int
 	regenerate []bool
 	err        error
+	ctxErr     error
+	hasLimit   bool
 }
 
 func (f *fakeContractExplainer) Explain(
-	_ context.Context,
+	ctx context.Context,
 	address string,
 	regenerate bool,
 ) (*aiexplain.ExplainResponse, error) {
 	f.mu.Lock()
+	f.ctxErr = ctx.Err()
+	_, f.hasLimit = ctx.Deadline()
 	f.calls++
 	f.regenerate = append(f.regenerate, regenerate)
 	f.mu.Unlock()
@@ -119,9 +125,10 @@ func TestExplainCostControlErrorsHaveTypedStatusAndRetryAfter(t *testing.T) {
 		status int
 	}{
 		{name: "single flight", err: aiexplain.ErrGenerationInProgress, status: http.StatusConflict},
+		{name: "after a failure", err: aiexplain.ErrFailureCooldown, status: http.StatusServiceUnavailable},
 		{name: "daily budget", err: aiexplain.ErrDailyBudget, status: http.StatusTooManyRequests},
 		{name: "budget unavailable", err: aiexplain.ErrBudgetCooldown, status: http.StatusServiceUnavailable},
-		{name: "provider cooldown", err: aiexplain.ErrProviderCooldown, status: http.StatusBadGateway},
+		{name: "provider cooldown", err: aiexplain.ErrProviderCooldown, status: http.StatusServiceUnavailable},
 		{name: "cache cooldown", err: aiexplain.ErrCacheCooldown, status: http.StatusServiceUnavailable},
 		{name: "storage unavailable", err: aiexplain.ErrStorageUnavailable, status: http.StatusServiceUnavailable},
 	}
@@ -146,6 +153,79 @@ func TestExplainCostControlErrorsHaveTypedStatusAndRetryAfter(t *testing.T) {
 				t.Fatalf("Retry-After = %q, want 2", got)
 			}
 		})
+	}
+}
+
+// Without a key both services are nil pointers. The exported function has to
+// answer 503 for them; a nil pointer inside an interface used to panic.
+func TestExplainRoutesAnswer503WhenNothingIsSetUp(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	if aiexplain.Default() != nil || explainauth.Default() != nil {
+		t.Fatal("this test needs services that are not set up")
+	}
+	router := gin.New()
+	RegisterContractExplainRoute(router)
+	for _, path := range []string{"", "/challenge"} {
+		response := performExplainRequest(router, "/contract/explain/"+testExplainAddress()+path, nil)
+		if response.Code != http.StatusServiceUnavailable ||
+			!strings.Contains(response.Body.String(), "AI contract explainer not configured") {
+			t.Fatalf("%q: status = %d, body = %s", path, response.Code, response.Body.String())
+		}
+	}
+}
+
+func TestExplainFailureNamesTheDelayAndLogsTheCause(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	for _, test := range []struct {
+		name   string
+		kind   error
+		delay  time.Duration
+		public string
+		logs   bool
+	}{
+		{"provider", aiexplain.ErrProviderCooldown, 175 * time.Second, "AI explanation provider call failed; try again in 3 minutes", true},
+		{"storage", aiexplain.ErrStorageUnavailable, 45 * time.Second, "AI explanation storage is unavailable; try again in 45 seconds", true},
+		{"cooldown", aiexplain.ErrFailureCooldown, time.Second, "AI explanation failed on the last attempt; try again in 1 second", false},
+		{"daily budget", aiexplain.ErrDailyBudget, 5*time.Hour - time.Minute, "AI explanation daily provider budget reached; try again in 5 hours", false},
+		{"in progress", aiexplain.ErrGenerationInProgress, 170 * time.Second, "AI explanation generation is already in progress; try again in a minute", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			logged.Reset()
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			registerContractExplainRoutes(router, &fakeContractExplainer{err: fakeRetryableExplainError{
+				kind:  fmt.Errorf("%w: openai insufficient_quota", test.kind),
+				delay: test.delay,
+			}}, nil)
+			response := performExplainRequest(router, "/contract/explain/"+testExplainAddress(), nil)
+			var body struct {
+				Error string `json:"error"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if body.Error != test.public {
+				t.Fatalf("error = %q, want %q", body.Error, test.public)
+			}
+			if got := strings.Contains(logged.String(), "insufficient_quota"); got != test.logs {
+				t.Fatalf("cause in the log = %v, want %v: %q", got, test.logs, logged.String())
+			}
+		})
+	}
+}
+
+func TestExplanationGoesOnWhenTheVisitorLeaves(t *testing.T) {
+	router, explainer := testExplainRouter(nil)
+	left, leave := context.WithCancel(context.Background())
+	leave()
+	request := httptest.NewRequestWithContext(left, http.MethodPost, "/contract/explain/"+testExplainAddress(), nil)
+	router.ServeHTTP(httptest.NewRecorder(), request)
+	if explainer.callCount() != 1 || explainer.ctxErr != nil || !explainer.hasLimit {
+		t.Fatalf("calls = %d, context error = %v, time limit = %v",
+			explainer.callCount(), explainer.ctxErr, explainer.hasLimit)
 	}
 }
 

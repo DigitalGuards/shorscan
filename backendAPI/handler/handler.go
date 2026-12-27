@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -109,6 +110,28 @@ func corsMiddleware(postAllowOrigins []string) gin.HandlerFunc {
 	}
 }
 
+// postOriginAllowlist returns the origins whose pages may send POST requests:
+// the explorer's own addresses and the ones the operator adds in extra, a
+// comma-separated list. The operator's list only adds. A list written before
+// the site moved to another domain can therefore not lock the site out of its
+// own API.
+func postOriginAllowlist(extra string) []string {
+	origins := []string{
+		"https://shorscan.com",
+		"https://www.shorscan.com",
+		"https://zondscan.com",
+		"https://www.zondscan.com",
+	}
+	for _, origin := range strings.Split(extra, ",") {
+		origin = strings.TrimSpace(origin)
+		known := slices.ContainsFunc(origins, func(o string) bool { return strings.EqualFold(o, origin) })
+		if origin != "" && !known {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
+}
+
 // Monitor middleware to log request processing time
 func monitorMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -172,20 +195,7 @@ func RequestHandler() {
 	// visitor's IP. Operators can extend the POST allowlist via the
 	// CORS_ALLOW_ORIGINS env var (comma-separated origins). Credentials
 	// are never allowed in either mode.
-	postAllowOrigins := []string{
-		"https://shorscan.com",
-		"https://www.shorscan.com",
-		"https://zondscan.com",
-		"https://www.zondscan.com",
-	}
-	if env := os.Getenv("CORS_ALLOW_ORIGINS"); env != "" {
-		postAllowOrigins = nil
-		for _, o := range strings.Split(env, ",") {
-			if o = strings.TrimSpace(o); o != "" {
-				postAllowOrigins = append(postAllowOrigins, o)
-			}
-		}
-	}
+	postAllowOrigins := postOriginAllowlist(os.Getenv("CORS_ALLOW_ORIGINS"))
 	router.Use(corsMiddleware(postAllowOrigins))
 	log.Printf("CORS: GET open to all origins; POST allowlist: %v", postAllowOrigins)
 

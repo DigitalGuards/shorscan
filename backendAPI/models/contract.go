@@ -17,6 +17,9 @@ type AIExplanationLease struct {
 	VerifiedAt   string    `json:"-" bson:"verifiedAt"`
 	AcquiredAt   time.Time `json:"-" bson:"acquiredAt"`
 	ExpiresAt    time.Time `json:"-" bson:"expiresAt"`
+	// Failed marks a lease whose call failed: until ExpiresAt it only keeps the
+	// next paid call out, nothing is running any more.
+	Failed bool `json:"-" bson:"failed,omitempty"`
 }
 
 const (

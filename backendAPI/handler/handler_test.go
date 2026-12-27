@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -60,6 +61,31 @@ func TestCORSMiddlewareAllowsTrustedBrowserAndOriginlessClients(t *testing.T) {
 			}
 			if got := response.Header().Get("Access-Control-Allow-Origin"); got != test.acao {
 				t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, test.acao)
+			}
+		})
+	}
+}
+
+// The operator's list used to replace the built-in one. After the move to
+// shorscan.com an old list refused every POST from the site itself.
+func TestPostOriginAllowlistOnlyAdds(t *testing.T) {
+	own := []string{
+		"https://shorscan.com",
+		"https://www.shorscan.com",
+		"https://zondscan.com",
+		"https://www.zondscan.com",
+	}
+	for name, test := range map[string]struct {
+		extra string
+		want  []string
+	}{
+		"nothing set": {"", own},
+		"an old list": {"https://zondscan.com, https://wallet.example ,", append(slices.Clone(own), "https://wallet.example")},
+		"twice":       {"https://wallet.example,HTTPS://Wallet.example,https://ShorScan.com", append(slices.Clone(own), "https://wallet.example")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := postOriginAllowlist(test.extra); !slices.Equal(got, test.want) {
+				t.Fatalf("origins = %q, want %q", got, test.want)
 			}
 		})
 	}
