@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Generates the two ShorScan link pictures in public/brand/shorscan/:
-#   og-image.png   1200x630, the card for X: mark top left, wordmark, tagline, domain,
-#                  large faint mark on the right and an amber bar along the bottom edge.
-#   og-banner.png  1200x315, the flat banner for chats, half as tall. WhatsApp takes at most
-#                  4:1. The words stand in the middle 602 pixels, so a site that cuts the
-#                  picture to 1.91:1 still shows them whole.
+#   og-banner.png  1200x315, the flat banner under every shared link. WhatsApp takes at most
+#                  4:1. The words stand in the middle 602 pixels, so X, which cuts the
+#                  picture to about 1.91:1, still shows them whole.
+#   og-image.png   1200x630, the taller card of before. No page names it any more, but the
+#                  previews of links shared earlier load it from this address.
 # Needs rsvg-convert and the IBM Plex Sans font. Runs from any directory:
 #   bash scripts/build-shorscan-og.sh
 set -euo pipefail
