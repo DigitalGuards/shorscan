@@ -144,9 +144,7 @@ export interface BrandAssets {
   /** Manifest icon sources, relative like the web manifest lists them. */
   readonly manifestIco: string;
   readonly manifestPng512: string;
-  /** Share card for X, which cuts pictures to about 1.91:1. 1200x630. */
-  readonly ogImage: string;
-  /** Picture under a shared link in chats like Discord, which show it in its own shape. */
+  /** Picture under a shared link. Chats like Discord show it in its own shape. */
   readonly linkBanner: SizedImage;
   /** Monochrome Safari pinned-tab icon. */
   readonly maskIcon: string;
@@ -167,7 +165,6 @@ const ZOND_ASSETS: BrandAssets = {
   appleTouchIcon: '/favis/apple-touch-icon.png',
   manifestIco: 'favicon.ico',
   manifestPng512: 'logo512.png',
-  ogImage: '/og-image.png',
   linkBanner: { url: '/og-image.png', width: 1200, height: 630 },
   maskIcon: '/favis/safari-pinned-tab.svg',
   logoPng: '/logo512.png',
@@ -184,7 +181,6 @@ const SHOR_ASSETS: BrandAssets = {
   appleTouchIcon: '/brand/shorscan/apple-touch-icon.png',
   manifestIco: 'brand/shorscan/favicon.ico',
   manifestPng512: 'brand/shorscan/logo512.png',
-  ogImage: '/brand/shorscan/og-image.png',
   linkBanner: { url: '/brand/shorscan/og-banner.png', width: 1200, height: 315 },
   maskIcon: '/brand/shorscan/safari-pinned-tab.svg',
   logoPng: '/brand/shorscan/logo512.png',

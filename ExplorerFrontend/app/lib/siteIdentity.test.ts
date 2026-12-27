@@ -146,7 +146,8 @@ describe('default site identity', () => {
       icons: { other: { url: string }[] };
     };
     expect(shared.openGraph.images.map((image) => image.url)).toEqual(['/brand/shorscan/og-banner.png']);
-    expect(shared.twitter.images).toEqual(['/brand/shorscan/og-image.png']);
+    // Discord takes this one first, so a taller picture here would undo the flat banner.
+    expect(shared.twitter.images).toEqual(['/brand/shorscan/og-banner.png']);
     expect(shared.icons.other[0]?.url).toBe('/brand/shorscan/safari-pinned-tab.svg');
     const org = (out.structuredData as { '@graph': { '@type': string; logo?: string }[] })['@graph'].find(
       (node) => node['@type'] === 'Organization',

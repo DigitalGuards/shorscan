@@ -59,7 +59,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Address 1 | ShorScan",
         "description": "View details for QRL address 1. See balance, transactions, and other blockchain data."
@@ -143,7 +143,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "API Documentation | ShorScan",
         "description": "Free public REST API for QRL 2.0 blockchain data: blocks, transactions, addresses, tokens, validators, and gas. No API key, no signup, and the full OpenAPI 3.1 spec is available at /openapi.json."
@@ -227,7 +227,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Block #1 | ShorScan",
         "description": "View detailed information for QRL blockchain block #1. See block hash, timestamp, transactions, gas used, and more."
@@ -311,7 +311,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Latest Synced Blocks - Page 1 | ShorScan",
         "description": "View the most recently synced blocks on the QRL 2.0 blockchain network. Page 1 of the blocks list."
@@ -395,7 +395,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Balance Checker | ShorScan",
         "description": "Check wallet balances on the Quantum Resistant Ledger network with our intuitive balance checker tool. Verify holdings quickly and accurately."
@@ -479,7 +479,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Smart Contracts | ShorScan",
         "description": "View all smart contracts deployed on the QRL 2.0 network"
@@ -563,7 +563,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "QRL Unit Converter: Quanta, Shor, Planck | ShorScan",
         "description": "Convert between QRL units with exact precision: 1 Quanta = 10^9 Shor = 10^18 Planck. Free unit conversion tool on the ShorScan explorer."
@@ -647,7 +647,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ]
       },
       "authors": [
@@ -729,7 +729,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Epochs - Page 1 | ShorScan",
         "description": "View epochs on the QRL 2.0 beacon chain. Page 1 of the epochs list."
@@ -813,7 +813,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "FAQ | ShorScan",
         "description": "Answers to frequently asked questions about ShorScan, QRL 2.0, transactions, smart contracts, wallets, and the open API."
@@ -897,7 +897,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "QRL v2.0 RC1 Testnet Faucet | ShorScan",
         "description": "Claim free QRL v2.0 RC1 Testnet funds to experiment with the Quantum Resistant Ledger network."
@@ -981,7 +981,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Gas Tracker | ShorScan",
         "description": "Network gas metrics for the QRL 2.0 network"
@@ -1065,7 +1065,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Deploy a smart contract and verify it on ShorScan | ShorScan Learn",
         "description": "Compile with Hyperion, deploy to the QRL 2.0 testnet, and publish verified source code on ShorScan."
@@ -1149,7 +1149,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Get testnet Quanta from the ShorScan faucet | ShorScan Learn",
         "description": "Fund a testnet address in under a minute with the built in faucet, then watch the transaction confirm."
@@ -1233,7 +1233,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Launch a QRC20 token from your wallet | ShorScan Learn",
         "description": "Create your own token on QRL 2.0 straight from MyQRLWallet and find it on ShorScan."
@@ -1317,7 +1317,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Learn QRL 2.0 | ShorScan",
         "description": "Plain English guides to QRL 2.0: post-quantum signatures, proof of stake, reading the chain, tokens, and smart contracts. Written by the team behind ShorScan and MyQRLWallet."
@@ -1401,7 +1401,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Quanta, Shor and Planck: units on QRL 2.0 | ShorScan Learn",
         "description": "What the three units mean, how they convert, and how to read amounts on ShorScan. One Quanta is 10^9 Shor and 10^18 Planck."
@@ -1485,7 +1485,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "How to read a transaction on ShorScan | ShorScan Learn",
         "description": "Status, confirmations, gas, token transfers and internal calls: every field on a ShorScan transaction page explained."
@@ -1569,7 +1569,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Scaling QRL 2.0 with post-quantum STARK proofs | ShorScan Learn",
         "description": "What a STARK validity proof is, why hash-based STARKs are the proofs QRL 2.0 can verify, and what QuantaStark measured for a post-quantum layer 2."
@@ -1653,7 +1653,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Validators, epochs and staking on QRL 2.0 | ShorScan Learn",
         "description": "How proof of stake works on QRL 2.0 and how to follow validators, epochs and rewards on ShorScan."
@@ -1737,7 +1737,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "What is QRL 2.0? | ShorScan Learn",
         "description": "A plain English introduction to QRL 2.0: proof of stake consensus, EVM smart contracts, ML-DSA-87 signatures, and how the new chain relates to legacy QRL."
@@ -1821,7 +1821,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Why QRL is built for the quantum era | ShorScan Learn",
         "description": "How quantum computers threaten the signatures securing today's blockchains, and how QRL answers with hash based XMSS and lattice based ML-DSA-87."
@@ -1905,7 +1905,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "QRL Order Book | ShorScan",
         "description": "Aggregated MEXC and Biconomy QRL/USDT market depth, recent trades and fund flow."
@@ -1989,7 +1989,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Pending Transactions - Page 1 | ShorScan",
         "description": "View all pending transactions waiting to be included in the next block on the QRL 2.0 blockchain network. Page 1 of the mempool transactions list."
@@ -2073,7 +2073,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Pending Transaction 0xaaaaaaaa...aaaaaa | ShorScan",
         "description": "Track QRL 2.0 pending transaction 0xaaaaaaaa...aaaaaa: mempool status, ETA to inclusion, gas price vs median, and decoded calldata."
@@ -2157,7 +2157,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Rich List | ShorScan",
         "description": "Explore the top wallets by balance on the Quantum Resistant Ledger Proof-of-Stake network. Discover which addresses hold the most value in our rich list."
@@ -2247,7 +2247,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ]
       },
       "authors": [
@@ -2329,7 +2329,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "QRL Staking Calculator: Validator Rewards and APY | ShorScan",
         "description": "Estimate QRL 2.0 validator rewards. Model APR, real yield after inflation, and reward payouts from live network data, using the beacon-chain reward formula."
@@ -2413,7 +2413,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Transactions - Page 1 | ShorScan",
         "description": "View all transactions on the QRL 2.0 blockchain network. Page 1 of the transaction list showing latest transfers, smart contract interactions, and more."
@@ -2497,7 +2497,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Transactions | ShorScan",
         "description": "Browse the latest transactions on the QRL 2.0 blockchain: hash, sender, recipient, value, and gas across the most recent network activity."
@@ -2581,7 +2581,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Transaction 1 | ShorScan",
         "description": "View detailed information for QRL 2.0 transaction 1. See from / to, value, gas, decoded events, and contract calls."
@@ -2665,7 +2665,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Validator #1 | ShorScan",
         "description": "Stake, status, age, and activation history for QRL 2.0 validator #1."
@@ -2749,7 +2749,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Validators | ShorScan",
         "description": "View active validators, their ages, uptime, and staking information on the QRL 2.0 network"
@@ -2833,7 +2833,7 @@
         "creator": "@QRLedger",
         "site": "@QRLedger",
         "images": [
-          "/brand/shorscan/og-image.png"
+          "/brand/shorscan/og-banner.png"
         ],
         "title": "Verify Contract | ShorScan",
         "description": "Verify and publish a Hyperion smart contract on the QRL 2.0 network."
@@ -2918,7 +2918,7 @@
       "creator": "@QRLedger",
       "site": "@QRLedger",
       "images": [
-        "/brand/shorscan/og-image.png"
+        "/brand/shorscan/og-banner.png"
       ],
       "title": "ShorScan | QRL 2.0 Explorer",
       "description": "Blockchain explorer for QRL 2.0. Track transactions, blocks, smart contracts, and validators on a post-quantum EVM chain."
@@ -2999,7 +2999,7 @@
       "creator": "@QRLedger",
       "site": "@QRLedger",
       "images": [
-        "/brand/shorscan/og-image.png"
+        "/brand/shorscan/og-banner.png"
       ]
     },
     "authors": [
