@@ -112,7 +112,7 @@ function formatTotalSupply(supply: string | undefined, decimals: number | undefi
     } else if (formatted >= 1_000) {
       return (formatted / 1_000).toFixed(2) + 'K';
     } else {
-      return formatted.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return formatted.toLocaleString('en-US', { maximumFractionDigits: 2 });
     }
   } catch {
     return '0';
@@ -124,9 +124,9 @@ function formatBlockNumber(blockNum: string | undefined): string {
   if (!blockNum) return '-';
   try {
     if (blockNum.startsWith('0x')) {
-      return parseInt(blockNum, 16).toLocaleString();
+      return parseInt(blockNum, 16).toLocaleString('en-US');
     }
-    return parseInt(blockNum).toLocaleString();
+    return parseInt(blockNum).toLocaleString('en-US');
   } catch {
     return '-';
   }

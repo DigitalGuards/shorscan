@@ -12,6 +12,7 @@ import {
 import { canonicalizeQrlAddress } from '../lib/qrlAddress';
 import { classifyStoredVerification } from '../lib/storedVerification';
 import { getQrlConnect } from '../lib/qrlConnect';
+import TimeDisplay from './TimeDisplay';
 import config from '../../config';
 
 interface AiExplainCardProps {
@@ -193,9 +194,20 @@ function AiExplainCardRecord({ contractData }: AiExplainCardProps): JSX.Element 
             <span aria-hidden="true">✨</span> AI explanation
           </div>
           <div className="text-xs text-text-secondary mt-0.5">
-            {explanation
-              ? `Generated ${formatStamp(generatedAt)}${cached ? ' (cached)' : ''}${model ? ` · ${model}` : ''}`
-              : 'Get an AI summary of what this verified contract does. Costs a one-time generate per contract.'}
+            {explanation ? (
+              <>
+                Generated{' '}
+                {generatedAt ? (
+                  <TimeDisplay timestamp={Date.parse(generatedAt) / 1000} />
+                ) : (
+                  'just now'
+                )}
+                {cached ? ' (cached)' : ''}
+                {model ? ` · ${model}` : ''}
+              </>
+            ) : (
+              'Get an AI summary of what this verified contract does. Costs a one-time generate per contract.'
+            )}
           </div>
         </div>
         <div className="flex gap-2">
@@ -253,15 +265,4 @@ function AiExplainCardRecord({ contractData }: AiExplainCardProps): JSX.Element 
       )}
     </div>
   );
-}
-
-function formatStamp(iso: string | null): string {
-  if (!iso) return 'just now';
-  try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString();
-  } catch {
-    return iso;
-  }
 }

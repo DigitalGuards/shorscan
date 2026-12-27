@@ -128,7 +128,7 @@ export default function BlocksClient({ initialData, initialPage }: BlocksClientP
                           href={`/block/${blockNum}?from=blocks&page=${currentPage}`}
                           className="text-accent hover:text-accent-hover hover:underline font-medium tabular-nums"
                         >
-                          {blockNum.toLocaleString()}
+                          {blockNum.toLocaleString('en-US')}
                         </Link>
                       </td>
                       <td className="px-4 py-3 hidden sm:table-cell">
@@ -169,7 +169,7 @@ export default function BlocksClient({ initialData, initialPage }: BlocksClientP
                         <TimeDisplay timestamp={block.timestamp} relative />
                       </td>
                       <td className="px-4 py-3 text-text-secondary tabular-nums hidden md:table-cell">
-                        {block.gasUsed ? parseInt(block.gasUsed, 16).toLocaleString() : '0'}
+                        {block.gasUsed ? parseInt(block.gasUsed, 16).toLocaleString('en-US') : '0'}
                       </td>
                     </tr>
                   );

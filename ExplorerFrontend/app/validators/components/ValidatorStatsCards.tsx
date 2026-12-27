@@ -30,7 +30,7 @@ function formatStakedAmount(amount: string): string {
     } else if (qrlValue >= 1000) {
       return (qrlValue / 1000).toFixed(2) + 'K';
     } else {
-      return qrlValue.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return qrlValue.toLocaleString('en-US', { maximumFractionDigits: 2 });
     }
   } catch {
     return '0';
@@ -60,27 +60,27 @@ export default function ValidatorStatsCards({ stats, loading }: ValidatorStatsCa
   const statCards = [
     {
       label: 'Total Validators',
-      value: stats.totalValidators.toLocaleString(),
+      value: stats.totalValidators.toLocaleString('en-US'),
       color: 'text-accent',
     },
     {
       label: 'Active',
-      value: stats.activeCount.toLocaleString(),
+      value: stats.activeCount.toLocaleString('en-US'),
       color: 'text-success',
     },
     {
       label: 'Pending',
-      value: stats.pendingCount.toLocaleString(),
+      value: stats.pendingCount.toLocaleString('en-US'),
       color: 'text-warning',
     },
     {
       label: 'Exited',
-      value: stats.exitedCount.toLocaleString(),
+      value: stats.exitedCount.toLocaleString('en-US'),
       color: 'text-text-secondary',
     },
     {
       label: 'Slashed',
-      value: stats.slashedCount.toLocaleString(),
+      value: stats.slashedCount.toLocaleString('en-US'),
       color: 'text-error',
     },
     {

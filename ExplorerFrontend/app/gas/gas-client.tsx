@@ -219,7 +219,7 @@ function GasUsedChart({ rows, range }: { rows: GasHistoryRow[]; range: '24h' | '
         {/* Y labels */}
         {yTicks.map((t, i) => (
           <text key={i} x={pad.l - 6} y={sy(t)} dy="0.32em" textAnchor="end" fontSize="10" fill={chartTheme.tickLabel} fontFamily={chartTheme.fontFamily}>
-            {Math.round(t).toLocaleString()}
+            {Math.round(t).toLocaleString('en-US')}
           </text>
         ))}
         {/* X labels */}
@@ -554,7 +554,7 @@ export default function GasClient(): JSX.Element {
         />
         <StatCard
           label="Last Block"
-          value={summary ? hexToNumber(summary.lastBlockNumberHex).toLocaleString() : '...'}
+          value={summary ? hexToNumber(summary.lastBlockNumberHex).toLocaleString('en-US') : '...'}
           sub={summary ? `${formatBigGas(summary.lastGasUsedHex)} / ${formatBigGas(summary.lastGasLimitHex)} gas` : ''}
         />
       </div>
