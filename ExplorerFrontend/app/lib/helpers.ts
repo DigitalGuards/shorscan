@@ -93,7 +93,7 @@ export function formatValidatorBalance(amount: string | undefined | null): [stri
     const value = BigInt(amount);
     const divisor = BigInt('1000000000'); // 10^9 (Shor to whole coin)
     const qrlValue = Number(value / divisor);
-    return [qrlValue.toLocaleString(undefined, { maximumFractionDigits: 0 }), NATIVE_UNIT];
+    return [qrlValue.toLocaleString('en-US', { maximumFractionDigits: 0 }), NATIVE_UNIT];
   } catch {
     return ['0', NATIVE_UNIT];
   }

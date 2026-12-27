@@ -49,10 +49,10 @@ export function SlashingEventsTable({
           <tbody>
             {events.map((event) => (
               <tr key={event.id} id={`event-${event.id}`} className={rowClass}>
-                <td className="px-4 py-3 tabular-nums">{event.slot.toLocaleString()}</td>
+                <td className="px-4 py-3 tabular-nums">{event.slot.toLocaleString('en-US')}</td>
                 <td className="px-4 py-3">
                   <Link href={`/epoch/${event.epoch}`} className={linkClass}>
-                    {event.epoch.toLocaleString()}
+                    {event.epoch.toLocaleString('en-US')}
                   </Link>
                 </td>
                 <td className="px-4 py-3 text-text-secondary whitespace-nowrap">
@@ -135,7 +135,7 @@ export function ValidatorSetChangesTable({
               <tr key={change.id} className={rowClass}>
                 <td className="px-4 py-3">
                   <Link href={`/epoch/${change.epoch}`} className={linkClass}>
-                    {change.epoch.toLocaleString()}
+                    {change.epoch.toLocaleString('en-US')}
                   </Link>
                 </td>
                 <td className="px-4 py-3 text-text-secondary whitespace-nowrap">

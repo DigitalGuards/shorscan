@@ -10,6 +10,7 @@ import { LinearGradient } from '@visx/gradient';
 import { curveMonotoneX } from '@visx/curve';
 import { GridRows } from '@visx/grid';
 import EmptyState from '../../components/EmptyState';
+import TimeDisplay from '../../components/TimeDisplay';
 import { extent, max, bisector } from 'd3-array';
 import { useTooltip, TooltipWithBounds, defaultStyles } from '@visx/tooltip';
 import { localPoint } from '@visx/event';
@@ -114,15 +115,15 @@ export default function ValidatorHistoryChart({
       if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
       return value.toFixed(0);
     }
-    return value.toLocaleString();
+    return value.toLocaleString('en-US');
   };
 
   const formatTooltipValue = (d: HistoryRecord) => {
     if (type === 'staked') {
       const val = getStaked(d);
-      return `${val.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${NATIVE_UNIT}`;
+      return `${val.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${NATIVE_UNIT}`;
     }
-    return d.validatorsCount.toLocaleString();
+    return d.validatorsCount.toLocaleString('en-US');
   };
 
   if (sortedData.length < 2) {
@@ -217,7 +218,7 @@ export default function ValidatorHistoryChart({
             <div className="text-text-secondary">Epoch {tooltipData.epoch}</div>
             <div className="text-text-primary font-semibold">{formatTooltipValue(tooltipData)}</div>
             <div className="text-text-secondary text-xs">
-              {new Date(tooltipData.timestamp * 1000).toLocaleDateString()}
+              <TimeDisplay timestamp={tooltipData.timestamp} dateOnly />
             </div>
           </div>
         </TooltipWithBounds>

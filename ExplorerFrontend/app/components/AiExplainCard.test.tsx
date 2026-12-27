@@ -57,6 +57,20 @@ describe("AiExplainCard provenance gate", () => {
     expect(stale).toContain("Explain with AI");
   });
 
+  it("writes the date the same way on the server and in every browser", () => {
+    const html = renderToStaticMarkup(
+      <AiExplainCard
+        contractData={contractData({
+          aiExplanation: "Trusted explanation",
+          aiExplanationSourceDigest: SOURCE_DIGEST,
+          aiExplanationAt: "2026-12-11T14:03:22.000Z",
+        })}
+      />,
+    );
+
+    expect(html).toMatch(/Generated <time [^>]*>11 Dec 2026, 14:03:22 UTC<\/time>/);
+  });
+
   it("hides cache and generation for legacy verification records", () => {
     const html = renderToStaticMarkup(
       <AiExplainCard

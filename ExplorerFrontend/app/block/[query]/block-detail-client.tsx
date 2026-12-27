@@ -305,7 +305,7 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
       <div className="py-4 sm:py-6 lg:py-8">
         <div className="card p-6">
           <p className="font-semibold text-accent mb-1">
-            Block #{Number.isFinite(blockNum) ? blockNum.toLocaleString() : blockNumber} not found
+            Block #{Number.isFinite(blockNum) ? blockNum.toLocaleString('en-US') : blockNumber} not found
           </p>
           <p className="text-sm text-text-secondary">
             This block hasn&apos;t been produced (or synced) yet. Check back in a few seconds, or{' '}
@@ -400,7 +400,7 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
                 </StatusIndicator>
               ) : (
                 <span className="text-xs font-mono text-text-muted tabular-nums">
-                  {liveConfirmations.toLocaleString()} confirmation
+                  {liveConfirmations.toLocaleString('en-US')} confirmation
                   {liveConfirmations === 1 ? '' : 's'}
                 </span>
               ))}

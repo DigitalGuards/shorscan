@@ -376,7 +376,7 @@ export function ValidatorDetailContent({
 
   const formatEpoch = (epoch: string): string => {
     if (epoch === FAR_FUTURE_EPOCH) return 'N/A';
-    return parseInt(epoch).toLocaleString();
+    return parseInt(epoch).toLocaleString('en-US');
   };
 
   const [amount, unit] = formatValidatorBalance(validator.effectiveBalance);
@@ -419,7 +419,7 @@ export function ValidatorDetailContent({
               )}
             </div>
             <p className="text-xs sm:text-sm font-mono text-text-muted mt-1.5">
-              Current Epoch: {parseInt(validator.currentEpoch).toLocaleString()}
+              Current Epoch: {parseInt(validator.currentEpoch).toLocaleString('en-US')}
             </p>
             {withdrawalAddress && (
               <div className="flex flex-wrap items-center gap-2 mt-2.5">
@@ -498,7 +498,7 @@ export function ValidatorDetailContent({
               {timing ? `${epochsToDays(validator.age, timing)?.toFixed(1)} days` : '-'}
             </p>
             <p className="text-xs font-mono text-text-muted mt-0.5">
-              {validator.age.toLocaleString()} epochs
+              {validator.age.toLocaleString('en-US')} epochs
             </p>
           </div>
         </div>

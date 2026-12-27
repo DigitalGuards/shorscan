@@ -26,7 +26,7 @@ export default function CollapsibleHex({ label, hex, copyLabel = 'Copy hex' }: C
         <div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
                 <div className="text-xs md:text-sm text-text-secondary">
-                    {label} <span className="text-text-muted">({byteLength.toLocaleString()} bytes)</span>
+                    {label} <span className="text-text-muted">({byteLength.toLocaleString('en-US')} bytes)</span>
                 </div>
                 <div className="flex items-center gap-2">
                     <button
