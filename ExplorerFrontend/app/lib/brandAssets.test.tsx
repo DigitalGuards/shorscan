@@ -124,6 +124,22 @@ describe('default site name (ShorScan)', () => {
 });
 
 describe('ShorScan share card and mask icon', () => {
+  it('states the real size of the banner under a shared link', async () => {
+    const { brandAssetsFor } = await import('./site');
+    for (const name of ['ShorScan', 'ZondScan']) {
+      const { url, width, height } = brandAssetsFor(name).linkBanner;
+      const png = fs.readFileSync(path.join(publicDir, url));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height]);
+    }
+  });
+
+  it('keeps the ShorScan banner flat, within the 4:1 that WhatsApp accepts', async () => {
+    const { brandAssetsFor } = await import('./site');
+    const { width, height } = brandAssetsFor('ShorScan').linkBanner;
+    expect(width / height).toBeGreaterThan(3);
+    expect(width / height).toBeLessThanOrEqual(4);
+  });
+
   it('ships a 1200x630 share card and a monochrome mask icon', () => {
     const png = fs.readFileSync(path.join(publicDir, 'brand', 'shorscan', 'og-image.png'));
     expect(png.readUInt32BE(16)).toBe(1200);
