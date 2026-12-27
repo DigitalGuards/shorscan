@@ -12,6 +12,9 @@ var (
 	ErrProviderCooldown     = errors.New("AI explanation provider call failed")
 	ErrCacheCooldown        = errors.New("AI explanation cache write failed")
 	ErrStorageUnavailable   = errors.New("AI explanation storage is unavailable")
+	// ErrFailureCooldown answers the requests that come after a failed attempt,
+	// while its lease still blocks the next paid call.
+	ErrFailureCooldown = errors.New("the last AI explanation attempt failed")
 )
 
 type retryableError struct {

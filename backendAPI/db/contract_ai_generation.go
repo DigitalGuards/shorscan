@@ -24,9 +24,11 @@ var (
 
 // AIExplanationLeaseBusyError reports how long the current generation lease
 // remains active. Callers expose this as Retry-After without revealing lease
-// identity or verification metadata.
+// identity or verification metadata. Failed says that the call behind the lease
+// has failed and the lease only runs out its cooldown.
 type AIExplanationLeaseBusyError struct {
 	RetryAfterDuration time.Duration
+	Failed             bool
 }
 
 func (e *AIExplanationLeaseBusyError) Error() string {
@@ -146,13 +148,12 @@ func acquireAIExplanationLeaseAt(
 		current.AIExplanationSourceDigest == sourceDigest {
 		return models.AIExplanationLease{}, ErrAIExplanationCacheFilled
 	}
-	retryAfter := time.Second
+	busy := &AIExplanationLeaseBusyError{RetryAfterDuration: time.Second}
 	if current.Lease != nil && current.Lease.ExpiresAt.After(now) {
-		retryAfter = current.Lease.ExpiresAt.Sub(now)
+		busy.RetryAfterDuration = current.Lease.ExpiresAt.Sub(now)
+		busy.Failed = current.Lease.Failed
 	}
-	return models.AIExplanationLease{}, &AIExplanationLeaseBusyError{
-		RetryAfterDuration: retryAfter,
-	}
+	return models.AIExplanationLease{}, busy
 }
 
 func explanationLeaseAcquisitionFilter(
@@ -185,8 +186,8 @@ func explanationLeaseAcquisitionFilter(
 }
 
 // CooldownAIExplanationLease keeps a paid-call lease active after a provider
-// or cache failure. $max prevents a late failure from shortening an existing
-// cooldown.
+// or cache failure and marks it as failed. $max prevents a late failure from
+// shortening an existing cooldown.
 func CooldownAIExplanationLease(
 	ctx context.Context,
 	address string,
@@ -201,9 +202,10 @@ func CooldownAIExplanationLease(
 	_, err := configs.ContractInfoCollection.UpdateOne(
 		operationCtx,
 		explanationLeaseIdentityFilter(normalizeAddress(address), lease),
-		bson.M{"$max": bson.M{
-			"aiExplanationLease.expiresAt": time.Now().UTC().Add(cooldown),
-		}},
+		bson.M{
+			"$max": bson.M{"aiExplanationLease.expiresAt": time.Now().UTC().Add(cooldown)},
+			"$set": bson.M{"aiExplanationLease.failed": true},
+		},
 	)
 	return err
 }

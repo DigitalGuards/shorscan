@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -45,7 +46,18 @@ func RegisterContractExplainRoute(router *gin.Engine) {
 	// Bursts of 4 absorb a curious user clicking around between contracts.
 	limiter := middleware.PerIPRateLimit(10, 4, time.Minute)
 
-	registerContractExplainRoutes(router, aiexplain.Default(), explainauth.Default(), limiter)
+	// A service that is not set up is a nil pointer. Handed over as it is, the
+	// interface around it would not be nil: the handlers' checks would pass and
+	// the call would panic. So only a real service is handed over.
+	var explainer contractExplainer
+	if service := aiexplain.Default(); service != nil {
+		explainer = service
+	}
+	var authorizer regenerationAuthorizer
+	if service := explainauth.Default(); service != nil {
+		authorizer = service
+	}
+	registerContractExplainRoutes(router, explainer, authorizer, limiter)
 }
 
 func registerContractExplainRoutes(
@@ -137,8 +149,10 @@ func contractExplainHandler(
 
 		// A small model typically replies in ~3-8s. Give the whole
 		// explain pipeline (mongo lookup + LLM + cache write) a comfortable
-		// 45s deadline so the gin worker isn't tied up indefinitely.
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 45*time.Second)
+		// 45s deadline so the gin worker isn't tied up indefinitely. The call
+		// is paid for once it has started, so a visitor who leaves the page
+		// does not cancel it: the text is stored for the next one.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 45*time.Second)
 		defer cancel()
 		if regenerate {
 			if authorizer == nil {
@@ -185,17 +199,17 @@ func contractExplainHandler(
 				seconds := int64((retryAfter + time.Second - 1) / time.Second)
 				c.Header("Retry-After", strconv.FormatInt(seconds, 10))
 			}
-			if status, body, ok := knownExplainErrorResponse(err); ok {
-				c.JSON(status, body)
-			} else {
-				// Log the wrapped error server-side (may include provider
-				// status / response details) but return a generic public
-				// message, internal error strings can leak provider config
-				// hints (quota messages, model id) that aren't useful to
-				// API consumers.
-				log.Printf("explain: %s failed: %v", addr, err)
-				c.JSON(http.StatusBadGateway, gin.H{"error": "AI explanation failed; try again shortly"})
+			status, body, ok := knownExplainErrorResponse(err)
+			if !ok {
+				status, body = http.StatusInternalServerError, gin.H{"error": "AI explanation failed; try again shortly"}
 			}
+			// The public message stays generic: internal error strings can leak
+			// provider config hints (quota messages, model id). The cause goes to
+			// the server log. A cooldown only repeats a failure logged before.
+			if status >= http.StatusInternalServerError && !errors.Is(err, aiexplain.ErrFailureCooldown) {
+				log.Printf("explain: %s failed: %v", addr, err)
+			}
+			c.JSON(status, body)
 			return
 		}
 		c.JSON(http.StatusOK, resp)
@@ -207,6 +221,30 @@ func readBoundedBody(c *gin.Context, limit int64) ([]byte, error) {
 	return io.ReadAll(c.Request.Body)
 }
 
+// tryAgainIn puts the retry delay of an error into words, rounded up: "try
+// again in 45 seconds", "try again in 3 minutes", "try again in 5 hours".
+func tryAgainIn(err error) string {
+	delay, ok := aiexplain.RetryAfter(err)
+	if !ok {
+		return "try again later"
+	}
+	unit, name := time.Second, "second"
+	switch {
+	case delay > 90*time.Minute:
+		unit, name = time.Hour, "hour"
+	case delay > 90*time.Second:
+		unit, name = time.Minute, "minute"
+	}
+	count := int64((delay + unit - 1) / unit)
+	if count != 1 {
+		name += "s"
+	}
+	return fmt.Sprintf("try again in %d %s", count, name)
+}
+
+// knownExplainErrorResponse uses 503 for a failed provider call, too: Cloudflare
+// replaces the body of a 502 or 504 by its own error page, so the visitor would
+// never read the message.
 func knownExplainErrorResponse(err error) (int, gin.H, bool) {
 	switch {
 	case errors.Is(err, aiexplain.ErrNotFound):
@@ -221,27 +259,31 @@ func knownExplainErrorResponse(err error) (int, gin.H, bool) {
 		}, true
 	case errors.Is(err, aiexplain.ErrGenerationInProgress):
 		return http.StatusConflict, gin.H{
-			"error": "AI explanation generation is already in progress; retry after the indicated delay",
+			"error": "AI explanation generation is already in progress; try again in a minute",
+		}, true
+	case errors.Is(err, aiexplain.ErrFailureCooldown):
+		return http.StatusServiceUnavailable, gin.H{
+			"error": "AI explanation failed on the last attempt; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrDailyBudget):
 		return http.StatusTooManyRequests, gin.H{
-			"error": "AI explanation daily provider budget reached; retry after the UTC reset",
+			"error": "AI explanation daily provider budget reached; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrBudgetCooldown):
 		return http.StatusServiceUnavailable, gin.H{
-			"error": "AI explanation provider budget is unavailable; retry after the indicated delay",
+			"error": "AI explanation provider budget is unavailable; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrProviderCooldown):
-		return http.StatusBadGateway, gin.H{
-			"error": "AI explanation provider call failed; retry after the indicated delay",
+		return http.StatusServiceUnavailable, gin.H{
+			"error": "AI explanation provider call failed; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrCacheCooldown):
 		return http.StatusServiceUnavailable, gin.H{
-			"error": "AI explanation could not be cached; retry after the indicated delay",
+			"error": "AI explanation could not be cached; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrStorageUnavailable):
 		return http.StatusServiceUnavailable, gin.H{
-			"error": "AI explanation storage is unavailable; retry after the indicated delay",
+			"error": "AI explanation storage is unavailable; " + tryAgainIn(err),
 		}, true
 	case errors.Is(err, aiexplain.ErrSourceChanged):
 		return http.StatusConflict, gin.H{

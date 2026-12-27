@@ -60,7 +60,7 @@ type Explainer struct {
 // no implementation feedback, no opinions, just factual observations
 // about what the contract is and what it does. The summary is intentionally
 // short so it complements rather than competes with the source / ABI panels.
-const systemPrompt = `You are summarising a verified smart contract on the QRL Zond v2 blockchain. Produce a short factual description of what the contract is. Do NOT include opinions, safety analysis, risk assessments, recommendations, access-control discussion, or implementation feedback. Just neutral observations.
+const systemPrompt = `You are summarising a verified smart contract on the QRL 2.0 blockchain. Produce a short factual description of what the contract is. Do NOT include opinions, safety analysis, risk assessments, recommendations, access-control discussion, or implementation feedback. Just neutral observations.
 
 Output Markdown with only these sections:
 
@@ -120,8 +120,12 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		var busy *db.AIExplanationLeaseBusyError
 		switch {
 		case errors.As(err, &busy):
+			kind := ErrGenerationInProgress
+			if busy.Failed {
+				kind = ErrFailureCooldown
+			}
 			return nil, &retryableError{
-				kind:       ErrGenerationInProgress,
+				kind:       kind,
 				cause:      err,
 				retryAfter: busy.RetryAfterDuration,
 			}
@@ -166,6 +170,12 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 			FailureCooldown,
 		)
 	}
+	// blockedFor is how long the lease keeps the next attempt out after a
+	// failure. CooldownLease never shortens it, so a call that fails quickly
+	// blocks for the rest of the lease, which is longer than the cooldown.
+	blockedFor := func() time.Duration {
+		return max(FailureCooldown, lease.ExpiresAt.Sub(now()))
+	}
 
 	// Regen path: reserve a slot atomically before spending provider
 	// credit. ReserveRegenSlot returns ErrRegenCap when the rolling 7-day
@@ -204,7 +214,7 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		return nil, &retryableError{
 			kind:       ErrBudgetCooldown,
 			cause:      fmt.Errorf("reserve AI provider call budget: %w", err),
-			retryAfter: FailureCooldown,
+			retryAfter: blockedFor(),
 		}
 	}
 
@@ -220,7 +230,7 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		return nil, &retryableError{
 			kind:       ErrProviderCooldown,
 			cause:      fmt.Errorf("model provider: %w", err),
-			retryAfter: FailureCooldown,
+			retryAfter: blockedFor(),
 		}
 	}
 
@@ -242,7 +252,7 @@ func (e *Explainer) Explain(ctx context.Context, address string, regenerate bool
 		return nil, &retryableError{
 			kind:       ErrCacheCooldown,
 			cause:      err,
-			retryAfter: FailureCooldown,
+			retryAfter: blockedFor(),
 		}
 	}
 

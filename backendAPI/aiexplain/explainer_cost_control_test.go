@@ -59,6 +59,7 @@ func (f *fakeGenerationStore) AcquireLease(
 	if f.lease != nil {
 		return models.AIExplanationLease{}, &db.AIExplanationLeaseBusyError{
 			RetryAfterDuration: time.Minute,
+			Failed:             f.lease.Failed,
 		}
 	}
 	f.nextToken++
@@ -127,6 +128,7 @@ func (f *fakeGenerationStore) CooldownLease(
 	defer f.mu.Unlock()
 	if f.lease != nil && f.lease.Token == lease.Token {
 		f.cooldowns++
+		f.lease.Failed = true
 	}
 	return nil
 }
@@ -276,12 +278,14 @@ func TestProviderAndCacheFailuresRetainCooldownLease(t *testing.T) {
 			if !errors.Is(err, test.wantKind) {
 				t.Fatalf("first error = %v, want %v", err, test.wantKind)
 			}
-			if delay, ok := RetryAfter(err); !ok || delay != FailureCooldown {
+			// The call fails at once, so the lease blocks for its whole length:
+			// that is the time to name, and not the shorter cooldown.
+			if delay, ok := RetryAfter(err); !ok || delay <= FailureCooldown || delay > GenerationLeaseTTL {
 				t.Fatalf("retry = %s, %v", delay, ok)
 			}
 			_, err = explainer.Explain(context.Background(), store.contract.ContractAddress, false)
-			if !errors.Is(err, ErrGenerationInProgress) {
-				t.Fatalf("second error = %v, want active cooldown lease", err)
+			if !errors.Is(err, ErrFailureCooldown) || errors.Is(err, ErrGenerationInProgress) {
+				t.Fatalf("second error = %v, want the failure's cooldown", err)
 			}
 			store.mu.Lock()
 			cooldowns := store.cooldowns

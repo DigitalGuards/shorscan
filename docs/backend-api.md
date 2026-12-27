@@ -1203,6 +1203,7 @@ type PendingTransaction struct {
 | `HTTPS_PORT` | No* | -- | HTTPS listen port (production mode; required if `APP_ENV=production`) |
 | `CERT_PATH` | No* | -- | TLS certificate file path (required if `APP_ENV=production`) |
 | `KEY_PATH` | No* | -- | TLS private key file path (required if `APP_ENV=production`) |
+| `CORS_ALLOW_ORIGINS` | No | -- | Comma-separated origins whose pages may also send `POST` requests. Added to the explorer's own origins (see CORS Configuration). |
 | `LIVE_STREAM` | No | on | `off` switches the live block stream off; `GET /live` then answers 503 |
 | `LIVE_MAX_STREAMS` | No | `2000` | Most open `GET /live` streams for the whole process |
 | `LIVE_MAX_STREAMS_PER_CLIENT` | No | `50` | Most open `GET /live` streams per client address (IPv4 address or IPv6 /64) |
@@ -1370,15 +1371,10 @@ else -> "active"
 
 ### CORS Configuration
 
-```go
-cors.Config{
-    AllowOrigins:     []string{"*"},
-    AllowMethods:     []string{"GET", "POST"},
-    AllowHeaders:     []string{"Origin", "Content-Length", "Content-Type", "Authorization"},
-    AllowCredentials: true,
-    MaxAge:           12 * time.Hour,
-}
-```
+- `GET` and `HEAD` are open to every origin (`Access-Control-Allow-Origin: *`).
+- `POST` works from the explorer's own origins (`https://shorscan.com` and `https://zondscan.com`, each with and without `www.`), from browser extensions, and from the origins in `CORS_ALLOW_ORIGINS`: a comma-separated list that is added to the built-in ones. A page on any other origin gets HTTP 403.
+- Requests without an `Origin` header (scripts, servers) are not affected.
+- Allowed request headers: `Origin`, `Content-Length`, `Content-Type`, `Authorization`. A preflight answer may be kept for 12 hours. Credentials are never allowed.
 
 ### Constants
 
