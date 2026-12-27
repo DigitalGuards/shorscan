@@ -1111,9 +1111,9 @@ function decodeAbiSlot(label: string, type: string, slot: string): DecodedEventA
   return { label, type: 'raw', value: '0x' + word };
 }
 
-// Decode a packed sequence of non-indexed ABI args from a log's data field.
-// Only handles static head types; dynamic types (string, bytes, dynamic
-// arrays) require offset resolution that we punt to the raw fallback for now.
+// Decode the non-indexed ABI args from a log's data field. A `string` or
+// `bytes` holds an offset in its head word, which leads to the value. Other
+// dynamic types (arrays, tuples) still show their head word.
 function decodeAbiData(inputs: AbiEventInput[], data: string): DecodedEventArg[] | null {
   const body = normaliseDataBody(data);
   if (body === null) return null;
@@ -1122,8 +1122,17 @@ function decodeAbiData(inputs: AbiEventInput[], data: string): DecodedEventArg[]
   const out: DecodedEventArg[] = [];
   for (let i = 0; i < inputs.length; i++) {
     const inp = inputs[i];
-    const slot = '0x' + body.slice(i * ABI_WORD_HEX_LENGTH, (i + 1) * ABI_WORD_HEX_LENGTH);
-    const decoded = decodeAbiSlot(inp.name || `arg${i}`, inp.type || 'raw', slot);
+    const label = inp.name || `arg${i}`;
+    const headStart = i * ABI_WORD_HEX_LENGTH;
+    if (inp.type === 'string' || inp.type === 'bytes') {
+      const value = decodeDynamicAt(label, inp.type, body, headStart, inputs.length * ABI_WORD_BYTES);
+      if (value !== null) {
+        out.push(value);
+        continue;
+      }
+    }
+    const slot = '0x' + body.slice(headStart, headStart + ABI_WORD_HEX_LENGTH);
+    const decoded = decodeAbiSlot(label, inp.type || 'raw', slot);
     if (decoded === null) return null;
     out.push(decoded);
   }
@@ -1240,10 +1249,10 @@ function functionSelector(entry: AbiFunctionEntry): { signature: string; selecto
   }
 }
 
-// Decode a dynamic `string` or `bytes` arg from a packed calldata args
-// block. `argsBlock` is the calldata after the 4-byte selector (no 0x
-// prefix). `headOffset` is the slot index (in chars) where the head
-// argument's offset is stored. Returns the rendered DecodedEventArg.
+// Decode a dynamic `string` or `bytes` arg from a packed args block.
+// `argsBlock` is the calldata after the 4-byte selector, or the data of a
+// log (no 0x prefix). `headOffset` is the slot index (in chars) where the
+// head argument's offset is stored. Returns the rendered DecodedEventArg.
 function decodeDynamicAt(
   label: string,
   type: string,

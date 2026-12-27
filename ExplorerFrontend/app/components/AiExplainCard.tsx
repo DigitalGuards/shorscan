@@ -12,6 +12,7 @@ import {
 import { canonicalizeQrlAddress } from '../lib/qrlAddress';
 import { classifyStoredVerification } from '../lib/storedVerification';
 import { getQrlConnect } from '../lib/qrlConnect';
+import AiExplanationText from './AiExplanationText';
 import TimeDisplay from './TimeDisplay';
 import config from '../../config';
 
@@ -254,8 +255,8 @@ function AiExplainCardRecord({ contractData }: AiExplainCardProps): JSX.Element 
 
       {explanation && (
         <>
-          <div className="rounded-md bg-background-tertiary border border-border p-3 text-xs md:text-sm text-text-primary font-sans whitespace-pre-wrap break-words leading-relaxed">
-            {explanation}
+          <div className="rounded-md bg-background-tertiary border border-border p-3 text-xs md:text-sm text-text-primary font-sans break-words leading-relaxed">
+            <AiExplanationText text={explanation} />
           </div>
           <div className="text-[10px] text-text-muted">
             AI-generated summary. May contain inaccuracies. Not financial advice, verify the source

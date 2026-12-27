@@ -103,7 +103,7 @@ export default function AddressView({ addressData, addressSegment, qnsName }: Ad
     const trustedAbi = trustedContractMetadataABI(contractData ?? undefined);
 
     return (
-        <main className="detail-content" aria-labelledby={addressHeadingId}>
+        <div className="detail-content">
             <h1 id={addressHeadingId} className="sr-only">
                 {qnsName
                     ? `${qnsName} resolves to ${addressSegment}`
@@ -284,6 +284,6 @@ export default function AddressView({ addressData, addressSegment, qnsName }: Ad
                 isContract={isContract}
                 contractAbi={trustedAbi}
             />
-        </main>
+        </div>
     );
 }

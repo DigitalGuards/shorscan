@@ -29,9 +29,9 @@ export const metadata: Metadata = {
 
 export default function FaucetPage(): JSX.Element {
   return (
-    <main aria-labelledby="faucet-heading">
+    <section aria-labelledby="faucet-heading">
       <h1 id="faucet-heading" className="sr-only">QRL v2.0 RC1 Testnet Faucet</h1>
       <FaucetClient />
-    </main>
+    </section>
   );
 }

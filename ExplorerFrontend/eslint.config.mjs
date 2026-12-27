@@ -81,6 +81,10 @@ const eslintConfig = [
           message:
             "Name the locale: 'en-US' for numbers, TimeDisplay for dates. Without it the server and the visitor's browser write different text, and React has to draw the page again.",
         },
+        {
+          selector: 'JSXOpeningElement[name.name="main"]:not([attributes.0.value.value="main-content"])',
+          message: 'app/layout.tsx holds the one main area of every page. Use a section with a heading, or a div.',
+        },
       ],
     },
   },

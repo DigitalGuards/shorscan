@@ -143,14 +143,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Drip failed - release the reservation so the user isn't stuck on cooldown.
     await deletePendingClaim(slot.claimId);
     if (err instanceof FaucetError) {
+      // 503 for a failed broadcast, too: Cloudflare replaces the body of a 502
+      // by its own error page, and the visitor would never read the message.
       const status =
         err.code === 'INSUFFICIENT_FAUCET_FUNDS' ||
         err.code === 'NOT_CONFIGURED' ||
-        err.code === 'DAILY_CAP'
+        err.code === 'DAILY_CAP' ||
+        err.code === 'BROADCAST_FAILED'
           ? 503
-          : err.code === 'BROADCAST_FAILED'
-            ? 502
-            : 400;
+          : 400;
       return NextResponse.json({ error: err.message }, { status });
     }
     console.error('faucet claim failed:', err);

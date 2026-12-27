@@ -36,7 +36,7 @@ export default function AddressFingerprint({
       <span className={classes} title={address}>
         {/* Below xl screen readers read this copy and the short form is visual only. */}
         <span className="sr-only xl:hidden">{address}</span>
-        <span aria-hidden="true" className="xl:hidden">
+        <span aria-hidden="true" data-short-address className="xl:hidden">
           {fingerprint}
         </span>
         {/* From xl the visible address is the only copy, so selecting it copies it once. */}
@@ -50,7 +50,9 @@ export default function AddressFingerprint({
   return (
     <span className={classes} title={address}>
       <span className="sr-only">{address}</span>
-      <span aria-hidden="true">{fingerprint}</span>
+      <span aria-hidden="true" data-short-address>
+        {fingerprint}
+      </span>
     </span>
   );
 }

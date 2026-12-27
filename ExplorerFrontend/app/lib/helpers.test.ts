@@ -18,7 +18,11 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { encodeEventSignature, encodeFunctionSignature } from '@theqrl/web3-qrl-abi';
+import {
+  encodeEventSignature,
+  encodeFunctionSignature,
+  encodeParameters,
+} from '@theqrl/web3-qrl-abi';
 import {
   decodeEventLog,
   decodeTokenTransferInput,
@@ -378,6 +382,87 @@ describe('decodeEventLog', () => {
       abi,
     );
     expect(decoded?.args[0]).toEqual({ label: 'tag', type: 'raw', value: '0xdeadbeef' });
+  });
+
+  describe('text and bytes in the data of an event', () => {
+    const NAME_CHANGED = JSON.stringify([
+      {
+        type: 'event',
+        name: 'NameChanged',
+        inputs: [
+          { name: 'node', type: 'bytes32', indexed: true },
+          { name: 'name', type: 'string', indexed: false },
+        ],
+      },
+    ]);
+    const NODE = fixedBytesSlot('a9'.repeat(32));
+    const nameChanged = [topicOf('NameChanged(bytes32,string)'), NODE];
+
+    it('reads the text and not the offset in front of it', () => {
+      const data = encodeParameters(['string'], ['example.qrl']);
+      expect(data.slice(0, 2 + ABI_WORD_HEX_LENGTH)).toBe(uintSlot(0x40));
+
+      expect(decodeEventLog(nameChanged, data, NAME_CHANGED)?.args).toEqual([
+        { label: 'node', type: 'raw', value: `0x${'a9'.repeat(32)}` },
+        { label: 'name', type: 'string', value: 'example.qrl' },
+      ]);
+    });
+
+    it('keeps the arguments around them in their places', () => {
+      const abi = JSON.stringify([
+        {
+          type: 'event',
+          name: 'Noted',
+          inputs: [
+            { name: 'title', type: 'string', indexed: false },
+            { name: 'amount', type: 'uint256', indexed: false },
+            { name: 'extra', type: 'bytes', indexed: false },
+            { name: 'final', type: 'bool', indexed: false },
+          ],
+        },
+      ]);
+      // The title is longer than one word, so the second offset moves.
+      const title = 'a title that takes more than one word of sixty-four bytes, as many do';
+      const data = encodeParameters(
+        ['string', 'uint256', 'bytes', 'bool'],
+        [title, 7, '0xc0ffee', true]
+      );
+      const topic = eventTopic('Noted', ['string', 'uint256', 'bytes', 'bool']);
+      expect(decodeEventLog([topic], data, abi)?.args).toEqual([
+        { label: 'title', type: 'string', value: title },
+        { label: 'amount', type: 'uint256', value: '7' },
+        { label: 'extra', type: 'raw', value: '0xc0ffee' },
+        { label: 'final', type: 'bool', value: 'true' },
+      ]);
+    });
+
+    it('shows an empty text as empty', () => {
+      const decoded = decodeEventLog(nameChanged, encodeParameters(['string'], ['']), NAME_CHANGED);
+      expect(decoded?.args[1]).toEqual({ label: 'name', type: 'string', value: '' });
+    });
+
+    it('shows the word as it is when the offset leads nowhere', () => {
+      const beyond = uintSlot(0x4000);
+      expect(decodeEventLog(nameChanged, beyond, NAME_CHANGED)?.args[1]).toEqual({
+        label: 'name',
+        type: 'raw',
+        value: beyond,
+      });
+    });
+
+    it('leaves an indexed text as the hash that the chain stores', () => {
+      const abi = JSON.stringify([
+        {
+          type: 'event',
+          name: 'Tagged',
+          inputs: [{ name: 'tag', type: 'string', indexed: true }],
+        },
+      ]);
+      const hash = topicOf('tag');
+      expect(decodeEventLog([eventTopic('Tagged', ['string']), hash], '0x', abi)?.args).toEqual([
+        { label: 'tag', type: 'raw', value: hash },
+      ]);
+    });
   });
 });
 

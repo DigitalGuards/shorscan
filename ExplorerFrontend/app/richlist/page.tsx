@@ -64,9 +64,9 @@ export default async function RichlistPage(): Promise<JSX.Element> {
         )
       : [];
   return (
-    <main aria-labelledby="richlist-heading">
+    <section aria-labelledby="richlist-heading">
       <h1 id="richlist-heading" className="sr-only">QRL 2.0 Rich List</h1>
       <RichlistClient richlist={richlist} />
-    </main>
+    </section>
   );
 }

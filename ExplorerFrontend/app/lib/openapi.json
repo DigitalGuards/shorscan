@@ -2809,7 +2809,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "409": {
-            "description": "The verification lacks digest-backed compiler or source-bundle provenance, or the source bundle changed during generation.",
+            "description": "Another explanation of this contract is being generated, the verification lacks digest-backed compiler or source-bundle provenance, or the source bundle changed during generation.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "413": {
@@ -2817,15 +2817,11 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "429": {
-            "description": "Per-IP rate limit exceeded, or the per-contract regeneration cap (5 per 7 day window) was reached.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          },
-          "502": {
-            "description": "The explanation provider failed; retry shortly.",
+            "description": "Per-IP rate limit exceeded, the per-contract regeneration cap (5 per 7 day window) was reached, or the daily number of explanations is used up.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "503": {
-            "description": "The AI explainer or regeneration authorization dependency is unavailable on this deployment.",
+            "description": "The explanation provider failed, or a dependency of the explainer or the regeneration authorization is unavailable. After a failed attempt the message and the Retry-After header say when to try again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
@@ -2983,12 +2979,8 @@
             }
           },
           "500": { "$ref": "#/components/responses/InternalError" },
-          "502": {
-            "description": "The signed transaction could not be broadcast.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          },
           "503": {
-            "description": "Faucet unavailable: unconfigured, captcha missing in production, out of funds, or the daily cap was reached.",
+            "description": "Faucet unavailable: unconfigured, captcha missing in production, out of funds, the daily cap was reached, or the transaction could not be broadcast.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
