@@ -140,7 +140,7 @@ describe('ShorScan share card and mask icon', () => {
     expect(width / height).toBeLessThanOrEqual(4);
   });
 
-  it('ships a 1200x630 share card and a monochrome mask icon', () => {
+  it('still ships the 1200x630 card of links shared earlier, and a monochrome mask icon', () => {
     const png = fs.readFileSync(path.join(publicDir, 'brand', 'shorscan', 'og-image.png'));
     expect(png.readUInt32BE(16)).toBe(1200);
     expect(png.readUInt32BE(20)).toBe(630);
@@ -152,7 +152,7 @@ describe('ShorScan share card and mask icon', () => {
   it('keeps the legacy ZondScan override on its existing files', async () => {
     const { brandAssetsFor } = await import('./site');
     const zond = brandAssetsFor('ZondScan');
-    expect(zond.ogImage).toBe('/og-image.png');
+    expect(zond.linkBanner.url).toBe('/og-image.png');
     expect(zond.maskIcon).toBe('/favis/safari-pinned-tab.svg');
     expect(zond.logoPng).toBe('/logo512.png');
     expect(zond.eyebrowSuffix).toBe(' · QRL 2.0 · Zond Network');

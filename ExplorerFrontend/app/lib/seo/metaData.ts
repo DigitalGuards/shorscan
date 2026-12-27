@@ -2,9 +2,10 @@
 import { BRAND, SITE_NAME, SITE_ORIGIN } from '../site';
 import { Metadata } from 'next';
 
-// Pictures under a shared link. Chats read og:image and show it in its own shape,
-// so that one is flat; X reads twitter:image and cuts it to about 1.91:1, so that
-// one stays the 1200x630 card. metadataBase resolves the relative URLs to the site origin.
+// The picture under a shared link, one for all sites: Discord takes twitter:image
+// before og:image. Chats show it in its own shape, so it is flat; X cuts it to about
+// 1.91:1 and still shows the words whole. metadataBase resolves the relative URL to
+// the site origin.
 const LINK_BANNER = {
   ...BRAND.linkBanner,
   alt: `${SITE_NAME}, the QRL 2.0 blockchain explorer`,
@@ -35,7 +36,7 @@ export const sharedMetadata: Partial<Metadata> = {
     card: 'summary_large_image',
     creator: '@QRLedger',
     site: '@QRLedger',
-    images: [BRAND.ogImage],
+    images: [BRAND.linkBanner.url],
   },
   authors: [{ name: 'DigitalGuards', url: 'https://digitalguards.nl' }],
   robots: {
