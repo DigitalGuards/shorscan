@@ -27,11 +27,11 @@ export const metadata: Metadata = {
 
 export default function GasPage(): JSX.Element {
   return (
-    <main>
+    <div>
       <h1 className="sr-only">QRL 2.0 Network Gas Metrics</h1>
       <Suspense fallback={<div className="p-4 text-center">Loading gas metrics...</div>}>
         <GasClient />
       </Suspense>
-    </main>
+    </div>
   );
 }

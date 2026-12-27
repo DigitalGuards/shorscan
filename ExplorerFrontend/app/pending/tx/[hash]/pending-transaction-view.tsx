@@ -280,7 +280,7 @@ export default function PendingTransactionView({
   }
 
   return (
-    <main className="detail-content" aria-labelledby="tx-detail-heading">
+    <div className="detail-content">
       {statusQuery.data.status === 'unavailable' && (
         <p role="status" className="mb-4 text-sm text-text-secondary">
           Transaction status is temporarily unavailable. Checking again shortly.
@@ -618,6 +618,6 @@ export default function PendingTransactionView({
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

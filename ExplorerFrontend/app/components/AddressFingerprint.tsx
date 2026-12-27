@@ -1,4 +1,5 @@
 import { compactQrlAddress } from '../lib/qrlAddress';
+import ShortAddress from './ShortAddress';
 
 interface AddressFingerprintProps {
   address: string;
@@ -34,11 +35,7 @@ export default function AddressFingerprint({
   if (fullOnWide) {
     return (
       <span className={classes} title={address}>
-        {/* Below xl screen readers read this copy and the short form is visual only. */}
-        <span className="sr-only xl:hidden">{address}</span>
-        <span aria-hidden="true" className="xl:hidden">
-          {fingerprint}
-        </span>
+        <ShortAddress address={address} short={fingerprint} className="xl:hidden" />
         {/* From xl the visible address is the only copy, so selecting it copies it once. */}
         <span className="hidden xl:inline break-all" data-full-address>
           {address}
@@ -49,8 +46,7 @@ export default function AddressFingerprint({
 
   return (
     <span className={classes} title={address}>
-      <span className="sr-only">{address}</span>
-      <span aria-hidden="true">{fingerprint}</span>
+      <ShortAddress address={address} short={fingerprint} />
     </span>
   );
 }

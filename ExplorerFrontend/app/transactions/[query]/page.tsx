@@ -91,7 +91,7 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
   const data = await getTransactions(pageNumber);
 
   return (
-    <main>
+    <div>
       <h1 className="sr-only">Transactions - Page {pageNumber}</h1>
       <Suspense fallback={<LoadingUI />}>
         <TransactionsClient
@@ -99,6 +99,6 @@ export default async function Page({ params }: PageProps): Promise<JSX.Element> 
           pageNumber={pageNumber}
         />
       </Suspense>
-    </main>
+    </div>
   );
 }

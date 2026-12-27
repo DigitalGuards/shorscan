@@ -10,7 +10,7 @@ describe('AddressFingerprint', () => {
     const html = renderToStaticMarkup(<AddressFingerprint address={ADDRESS} />);
 
     expect(html).toContain('Q01234567...45670123...01234567');
-    expect(html).toContain(`<span class="sr-only">${ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only select-none">${ADDRESS}</span>`);
     expect(html).toContain(`title="${ADDRESS}"`);
     expect(html).toContain('[overflow-wrap:anywhere]');
   });
@@ -29,7 +29,7 @@ describe('AddressFingerprint', () => {
     expect(html).toContain('<span aria-hidden="true" class="xl:hidden">Q01234567...45670123...01234567</span>');
     expect(html).toContain(`<span class="hidden xl:inline break-all" data-full-address="true">${ADDRESS}</span>`);
     // One readable copy at each width, so a selection copies the address once.
-    expect(html).toContain(`<span class="sr-only xl:hidden">${ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only select-none xl:hidden">${ADDRESS}</span>`);
     expect(html.split(ADDRESS).length - 1).toBe(3); // title, sr-only below xl, visible from xl
   });
 });

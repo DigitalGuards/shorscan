@@ -2979,12 +2979,8 @@
             }
           },
           "500": { "$ref": "#/components/responses/InternalError" },
-          "502": {
-            "description": "The signed transaction could not be broadcast.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          },
           "503": {
-            "description": "Faucet unavailable: unconfigured, captcha missing in production, out of funds, or the daily cap was reached.",
+            "description": "Faucet unavailable: unconfigured, captcha missing in production, out of funds, the daily cap was reached, or the transaction could not be broadcast.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }

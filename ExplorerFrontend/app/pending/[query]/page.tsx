@@ -75,12 +75,12 @@ export default async function PendingPage({ params }: PageProps): Promise<JSX.El
   const initialData = await fetchInitialData(currentPage);
 
   return (
-    <main>
+    <div>
       <h1 className="sr-only">Pending Transactions - Page {currentPage}</h1>
       <PendingList 
         initialData={initialData}
         currentPage={currentPage}
       />
-    </main>
+    </div>
   );
 }

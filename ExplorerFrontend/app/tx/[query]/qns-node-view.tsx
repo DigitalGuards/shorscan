@@ -9,7 +9,7 @@ import type { QnsNodeRecord } from './hash-fallback';
  */
 export default function QnsNodeView({ record }: { record: QnsNodeRecord }): JSX.Element {
   return (
-    <main className="detail-content" aria-labelledby="qns-node-heading">
+    <div className="detail-content">
       <section aria-labelledby="qns-node-heading" className="card overflow-hidden mb-6">
         <div className="p-4 sm:p-6 border-b border-border">
           <h1 id="qns-node-heading" className="section-title">This is a QNS name hash</h1>
@@ -53,6 +53,6 @@ export default function QnsNodeView({ record }: { record: QnsNodeRecord }): JSX.
           </DetailRow>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

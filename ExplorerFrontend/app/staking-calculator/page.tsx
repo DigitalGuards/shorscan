@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function StakingCalculatorPage(): JSX.Element {
   return (
-    <main aria-labelledby="staking-calculator-heading">
+    <section aria-labelledby="staking-calculator-heading">
       <h1 id="staking-calculator-heading" className="sr-only">
         QRL Staking Calculator
       </h1>
@@ -42,6 +42,6 @@ export default function StakingCalculatorPage(): JSX.Element {
       <Suspense fallback={null}>
         <StakingCalculatorClient />
       </Suspense>
-    </main>
+    </section>
   );
 }

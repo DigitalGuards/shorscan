@@ -24,7 +24,7 @@ describe('RichlistClient address links', () => {
     expect(html).toContain(`href="/address/${CHECKSUMMED_ADDRESS}"`);
     expect(html).toContain(`title="${CHECKSUMMED_ADDRESS}"`);
     expect(html).toContain(`>${FINGERPRINT}</span>`);
-    expect(html).toContain(`<span class="sr-only">${CHECKSUMMED_ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only select-none">${CHECKSUMMED_ADDRESS}</span>`);
     expect(html).not.toContain(`>${CHECKSUMMED_ADDRESS}</a>`);
   });
 });

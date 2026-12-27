@@ -18,7 +18,7 @@ describe('QRCodeModal address payloads', () => {
     );
 
     expect(html).toContain(`data-qr-address="${CHECKSUMMED_ADDRESS}"`);
-    expect(html).toContain(`<span class="sr-only">${CHECKSUMMED_ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only select-none">${CHECKSUMMED_ADDRESS}</span>`);
     expect(html).toContain('QaaaAAaaa...AAaaaaAa...AaAaaaAA');
     expect(html).toContain('aria-label="Copy full address"');
   });

@@ -126,6 +126,25 @@ describe("TokenContractView", () => {
     }
   });
 
+  it.each([
+    ["ERC-721", "Total Items"],
+    ["ERC-1155", "Total Supply"],
+  ])("shows a dash for an %s collection without a supply", (tokenStandard, label) => {
+    const tile = (totalSupply: string) => {
+      const record = makeContractDataV2({ isToken: true, symbol: "ORG" });
+      const html = renderToStaticMarkup(
+        <TokenContractView
+          {...viewProps({ ...record, tokenStandard, totalSupply })}
+        />,
+      );
+      return new RegExp(`${label}</div><div[^>]*>([^<]*)</div>`).exec(html)?.[1];
+    };
+
+    expect(tile("")).toBe("-");
+    expect(tile("0")).toBe("-");
+    expect(tile("12")).toBe("12 ORG");
+  });
+
   it("falls back to the page address for a record with an empty address and keeps it refused", () => {
     const record = makeContractDataV2({ isToken: true, address: "" });
 

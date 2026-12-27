@@ -66,7 +66,7 @@ export function addressPageFailureHeading(kind: AddressPageFailure['kind']): str
 
 export function AddressPageFailureView({ failure }: { failure: AddressPageFailure }): JSX.Element {
   return (
-    <main className="detail-content">
+    <div className="detail-content">
       <section className="card p-6 md:p-8 text-center" aria-labelledby="address-error-heading">
         <h1 id="address-error-heading" className="text-xl font-semibold text-error">
           {addressPageFailureHeading(failure.kind)}
@@ -83,6 +83,6 @@ export function AddressPageFailureView({ failure }: { failure: AddressPageFailur
         )}
         <p className="mt-3 text-sm text-text-secondary">{failure.detail}</p>
       </section>
-    </main>
+    </div>
   );
 }

@@ -32,11 +32,11 @@ export const metadata: Metadata = {
 
 export default function ValidatorsPage(): JSX.Element {
   return (
-    <main>
+    <div>
       <h1 className="sr-only">QRL 2.0 Network Validators</h1>
       <Suspense fallback={<div className="p-4 text-center">Loading validators...</div>}>
         <ValidatorsWrapper />
       </Suspense>
-    </main>
+    </div>
   );
 }

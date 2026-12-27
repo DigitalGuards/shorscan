@@ -38,7 +38,7 @@ export default function GlobalError({
         }}
       >
         <main
-          role="main"
+          id="main-content"
           style={{
             maxWidth: 480,
             textAlign: 'center',

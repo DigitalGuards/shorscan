@@ -87,7 +87,7 @@ export default async function BlocksPage({ params }: PageProps): Promise<JSX.Ele
 
   if (!data) {
     return (
-      <main>
+      <div>
         <div className="container mx-auto px-4">
           <div className="bg-red-900/20 border border-red-500/50 rounded-xl p-6 shadow-lg mt-6">
             <h2 className="text-red-500 font-semibold mb-2">Failed to Load Blocks</h2>
@@ -97,16 +97,16 @@ export default async function BlocksPage({ params }: PageProps): Promise<JSX.Ele
             </p>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main>
+    <div>
       <BlocksClient
         initialData={data}
         initialPage={pageNumber}
       />
-    </main>
+    </div>
   );
 }

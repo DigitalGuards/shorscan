@@ -282,7 +282,7 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
   })();
 
   return (
-    <main className="detail-content" aria-labelledby="tx-detail-heading">
+    <div className="detail-content">
       <Breadcrumbs items={[
         { label: 'Transactions', translateLabel: true, href: '/transactions/1' },
         { label: `${transaction.hash.slice(0, 10)}...${transaction.hash.slice(-6)}` },
@@ -655,7 +655,8 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
             : standard === 'ERC-1155' ? 'Multi-Token Transfer'
             : 'Token Transfer';
           const isNFT = standard === 'ERC-721' || standard === 'ERC-1155';
-          const rowKey = tt.logIndex || `${tt.contractAddress}-${idx}`;
+          // The rows of an ERC-1155 batch share one log index.
+          const rowKey = `${tt.logIndex || tt.contractAddress}-${idx}`;
           const tokenLabel = tt.tokenName || tt.tokenSymbol;
           return (
         <section
@@ -1108,6 +1109,6 @@ export default function TransactionView({ transaction }: TransactionViewProps): 
           </section>
         );
       })()}
-    </main>
+    </div>
   );
 }

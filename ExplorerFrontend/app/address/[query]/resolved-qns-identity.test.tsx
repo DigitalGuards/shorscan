@@ -16,7 +16,7 @@ describe('ResolvedQnsIdentity', () => {
     expect(html).toContain(`href="/address/${CHECKSUMMED_ADDRESS}"`);
     expect(html).toContain(`data-copy-address="${CHECKSUMMED_ADDRESS}"`);
     expect(html).toContain(`data-qr-address="${CHECKSUMMED_ADDRESS}"`);
-    expect(html).toContain(`<span class="sr-only">${CHECKSUMMED_ADDRESS}</span>`);
+    expect(html).toContain(`<span class="sr-only select-none">${CHECKSUMMED_ADDRESS}</span>`);
     expect(html).toContain('QaaaAAaaa...AAaaaaAa...AaAaaaAA');
     expect(resolvedQnsAddressPayloads(CHECKSUMMED_ADDRESS)).toEqual({
       href: `/address/${CHECKSUMMED_ADDRESS}`,

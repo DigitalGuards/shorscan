@@ -358,7 +358,8 @@ test('the footer follows block content without a second viewport of padding', as
   await page.goto('/block/233635');
   await expect(page.getByText('Additional block details')).toBeVisible();
   const gap = await page.evaluate(() => {
-    const content = document.querySelector('main[aria-labelledby="block-heading"]')!;
+    const content = document.querySelector('section[aria-labelledby="block-heading"]')!
+      .parentElement!;
     return (
       document.querySelector('footer')!.getBoundingClientRect().top -
       content.getBoundingClientRect().bottom

@@ -355,7 +355,7 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
       : null;
 
   return (
-    <main className="py-4 sm:py-6 lg:py-8" aria-labelledby="block-heading">
+    <div className="py-4 sm:py-6 lg:py-8">
       <Breadcrumbs
         items={[
           { label: 'Blocks', translateLabel: true, href: '/blocks/1' },
@@ -852,6 +852,6 @@ export default function BlockDetailClient({ blockNumber }: BlockDetailClientProp
           />
         )}
       </section>
-    </main>
+    </div>
   );
 }

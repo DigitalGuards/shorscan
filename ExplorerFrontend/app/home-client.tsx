@@ -742,7 +742,7 @@ export default function HomeClient(): JSX.Element {
   });
 
   return (
-    <main className="page-content pt-6 lg:pt-10" aria-labelledby="home-heading">
+    <section className="page-content pt-6 lg:pt-10" aria-labelledby="home-heading">
       <div className="max-w-6xl mx-auto">
         {/* Entrance stagger runs once on mount; the refreshes (each block,
             30s polling without the live stream) only swap row contents
@@ -812,6 +812,6 @@ export default function HomeClient(): JSX.Element {
           </section>
         </div>
       </div>
-    </main>
+    </section>
   );
 }
