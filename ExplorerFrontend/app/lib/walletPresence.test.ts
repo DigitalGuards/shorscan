@@ -101,6 +101,19 @@ describe('what a page knows about the wallet', () => {
     },
   );
 
+  it('tells a watcher about changes only, and only until it is released', async () => {
+    const { page, library } = await openPage(true);
+    const heard: string[] = [];
+    const release = page.watchWalletPresence(() => heard.push(page.walletPresence()));
+    library.tell('disconnect', 'disconnected', 'wallet_away');
+    library.tell('disconnect', 'disconnected', 'wallet_away');
+    library.tell('connect', 'connected');
+    release();
+    library.tell('disconnect', 'disconnected');
+    expect(heard).toEqual(['away', 'here']);
+    expect(page.walletPresence()).toBe('none');
+  });
+
   it('ignores a reason that arrives while a new pairing is under way', async () => {
     const { page, library } = await openPage(true);
     library.tell('disconnect', 'waiting', 'session_not_restorable');

@@ -26,26 +26,41 @@ let instance: QRLConnectProvider | null = null;
 export type WalletPresence = 'none' | 'looking' | 'away' | 'elsewhere' | 'here';
 
 let presence: WalletPresence = 'none';
+const watchers = new Set<() => void>();
 
 export function walletPresence(): WalletPresence {
   return presence;
 }
 
+/** For useSyncExternalStore: calls back on every change until released. */
+export function watchWalletPresence(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
+function setPresence(next: WalletPresence): void {
+  if (next === presence) return;
+  presence = next;
+  for (const watcher of watchers) watcher();
+}
+
 // Registered before any listener of a component, so a component that reads
 // walletPresence() in its own listener gets the new value.
 function followWallet(qrl: QRLConnectProvider): void {
-  presence = qrl.hasStoredSession() ? 'looking' : 'none';
+  setPresence(qrl.hasStoredSession() ? 'looking' : 'none');
   qrl.on('connect', () => {
-    presence = 'here';
+    setPresence('here');
   });
   qrl.on('disconnect', () => {
     // A reason can arrive late, when a new pairing has already begun.
     if (qrl.getStatus() !== ConnectionStatus.DISCONNECTED) return;
     const reason = qrl.getDisconnectReason();
     if (reason === 'wallet_away') {
-      if (presence !== 'here') presence = 'away';
+      if (presence !== 'here') setPresence('away');
     } else {
-      presence = reason === 'owned_by_another_tab' ? 'elsewhere' : 'none';
+      setPresence(reason === 'owned_by_another_tab' ? 'elsewhere' : 'none');
     }
   });
 }
