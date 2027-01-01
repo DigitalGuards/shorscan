@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { getQrlConnect, ConnectionStatus, type QRLConnectProvider } from '../lib/qrlConnect';
+import {
+  getQrlConnect,
+  walletPresence,
+  ConnectionStatus,
+  type QRLConnectProvider,
+  type WalletPresence,
+} from '../lib/qrlConnect';
+import { isRecord } from '../lib/guards';
 import {
   getRestorableWalletSession,
   parseAuthorizedQrlAccount,
@@ -16,6 +23,13 @@ interface ConnectButtonProps {
   /** Optional: expose the underlying provider so callers can issue requests. */
   onProvider?: (provider: QRLConnectProvider | null) => void;
 }
+
+// Said beside the button while the wallet of a saved pairing is not here.
+const PRESENCE_LINE: Partial<Record<WalletPresence, string>> = {
+  looking: 'Looking for the wallet from your last visit…',
+  away: 'The wallet from your last visit does not answer.',
+  elsewhere: 'Your wallet is in use in another tab of this site.',
+};
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
   [ConnectionStatus.DISCONNECTED]: 'Disconnected',
@@ -37,19 +51,29 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
  * lib/qrlConnect.ts) so multiple components sharing it don't double-announce
  * via EIP-6963 or stomp on the persisted-session storage key.
  */
-// Lazy snapshot of any stored session so the initial render shows the
-// connected pill instead of flashing the "Connect Wallet" CTA before the
-// reconnect effect runs. Returning these from useState initializers (rather
-// than calling setState() inside useEffect) satisfies the new
+// Lazy snapshots, so that opening this tab again on the same page shows the
+// connected wallet at once. The account of a stored session counts only after
+// the wallet has answered on this page. Returning these from useState
+// initializers (rather than calling setState() inside useEffect) satisfies the
 // `react-hooks/set-state-in-effect` rule.
 function initialAccount(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return getRestorableWalletSession(getQrlConnect()).account;
+    const qrl = getQrlConnect();
+    return walletPresence() === 'here' ? getRestorableWalletSession(qrl).account : null;
   } catch {
     // SSR / test environments without window.crypto etc.
   }
   return null;
+}
+function initialPresence(): WalletPresence {
+  if (typeof window === 'undefined') return 'none';
+  try {
+    getQrlConnect();
+    return walletPresence();
+  } catch {
+    return 'none';
+  }
 }
 function initialStatus(): ConnectionStatus {
   if (typeof window === 'undefined') return ConnectionStatus.DISCONNECTED;
@@ -67,6 +91,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
   const [uri, setUri] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>(initialStatus);
   const [account, setAccount] = useState<string | null>(initialAccount);
+  const [presence, setPresence] = useState<WalletPresence>(initialPresence);
   const [error, setError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const providerRef = useRef<QRLConnectProvider | null>(null);
@@ -80,22 +105,24 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
     const qrl = getQrlConnect();
     providerRef.current = qrl;
     onProvider?.(qrl);
-    // Notify the parent once on mount if we already restored an account
-    // from the stored session.
-    const restoredAccount = getRestorableWalletSession(qrl).account;
+    // Notify the parent once on mount when the wallet has answered on this page
+    // before.
+    const restoredAccount = initialAccount();
     if (restoredAccount) onAccount?.(restoredAccount);
 
+    const showAccount = (next: string) => {
+      setAccount(next);
+      onAccount?.(next);
+      setError(null);
+      setOpen(false);
+      setUri(null);
+    };
     const authorizeAccount = () => {
       if (authorizationRef.current) return;
 
       const authorization = requestAuthorizedQrlAccount(qrl)
         .then((next) => {
-          if (!active) return;
-          setAccount(next);
-          onAccount?.(next);
-          setError(null);
-          setOpen(false);
-          setUri(null);
+          if (active) showAccount(next);
         })
         .catch(async (e: unknown) => {
           const authorizationError =
@@ -123,8 +150,13 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       authorizationRef.current = authorization;
     };
     const onConnect = () => {
+      setPresence(walletPresence());
       setStatus(ConnectionStatus.CONNECTED);
-      authorizeAccount();
+      // The wallet of a saved pairing is back. It has given its account before,
+      // and asking again would put the same question to the user once more.
+      const known = getRestorableWalletSession(qrl).account;
+      if (known) showAccount(known);
+      else authorizeAccount();
     };
     const onAccountsChanged = (accounts: string[]) => {
       if (accounts.length === 0) {
@@ -144,11 +176,13 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       }
     };
     const onDisconnect = () => {
-      const stored = getRestorableWalletSession(qrl);
-      if (stored.restorable) {
+      // A reason can arrive late, when a new pairing has already begun.
+      if (qrl.getStatus() !== ConnectionStatus.DISCONNECTED) return;
+      const now = walletPresence();
+      setPresence(now);
+      // Asleep: the pairing is intact, and the next request wakes the wallet.
+      if (now === 'here') {
         setStatus(ConnectionStatus.RECONNECTING);
-        setAccount(stored.account);
-        onAccount?.(stored.account);
         return;
       }
       setStatus(ConnectionStatus.DISCONNECTED);
@@ -225,7 +259,9 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       setOpen(false);
       setUri(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to retire the relay session');
+      // Another tab holds the pairing: this window has nothing to end.
+      if (isRecord(e) && e.code === 'owned_by_another_tab') setOpen(false);
+      else setError(e instanceof Error ? e.message : 'Unable to retire the relay session');
     } finally {
       setDisconnecting(false);
     }
@@ -254,7 +290,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
   }
 
   return (
-    <>
+    <div className="flex flex-col items-start sm:items-end gap-1.5">
       <button
         type="button"
         onClick={() => {
@@ -264,6 +300,11 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       >
         Connect Wallet
       </button>
+      {!open && PRESENCE_LINE[presence] && (
+        <p role="status" className="text-xs text-text-secondary">
+          {PRESENCE_LINE[presence]}
+        </p>
+      )}
 
       {open && (
         <div
@@ -331,6 +372,6 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
