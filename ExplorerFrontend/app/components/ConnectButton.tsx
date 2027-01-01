@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import {
+  freshPairingCode,
   getQrlConnect,
   walletPresence,
   watchWalletPresence,
@@ -10,7 +11,6 @@ import {
   type QRLConnectProvider,
   type WalletPresence,
 } from '../lib/qrlConnect';
-import { isRecord } from '../lib/guards';
 import {
   getRestorableWalletSession,
   parseAuthorizedQrlAccount,
@@ -28,8 +28,8 @@ interface ConnectButtonProps {
 // Said beside the button while the wallet of a saved pairing is not here.
 const PRESENCE_LINE: Partial<Record<WalletPresence, string>> = {
   looking: 'Looking for the wallet from your last visit…',
-  away: 'The wallet from your last visit does not answer.',
-  elsewhere: 'Your wallet is in use in another tab of this site.',
+  away: 'The wallet from your last visit does not answer. Connect again to use it here.',
+  elsewhere: 'Your wallet is in use in another tab of this site. Close that tab, then reload this page.',
 };
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
@@ -202,9 +202,12 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
     const qrl = providerRef.current;
     if (!qrl) return;
     setError(null);
-    setOpen(true);
+    // While another tab holds the pairing, the line beside the button says so.
+    setOpen(walletPresence() !== 'elsewhere');
     try {
-      const next = await qrl.getConnectionURI();
+      const next = await freshPairingCode(qrl);
+      setOpen(next !== null);
+      if (next === null) return;
       setUri(next);
       // Mobile devices: jump straight into the wallet via deep link. The
       // QR modal remains rendered as a fallback if the launch fails.
@@ -212,6 +215,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
         window.location.href = next;
       }
     } catch (e) {
+      setOpen(true);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
@@ -252,9 +256,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       setOpen(false);
       setUri(null);
     } catch (e) {
-      // Another tab holds the pairing: this window has nothing to end.
-      if (isRecord(e) && e.code === 'owned_by_another_tab') setOpen(false);
-      else setError(e instanceof Error ? e.message : 'Unable to retire the relay session');
+      setError(e instanceof Error ? e.message : 'Unable to retire the relay session');
     } finally {
       setDisconnecting(false);
     }

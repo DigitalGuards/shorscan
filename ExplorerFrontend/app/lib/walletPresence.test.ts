@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 type Status = 'connected' | 'disconnected' | 'waiting';
 type Reason = 'wallet_away' | 'owned_by_another_tab' | 'session_not_restorable' | null;
@@ -10,6 +10,7 @@ class FakeConnect {
   static last: FakeConnect | null = null;
   status: Status = 'disconnected';
   reason: Reason = null;
+  refusal: Error | null = null;
   private readonly listeners = new Map<string, Array<() => void>>();
 
   constructor() {
@@ -21,6 +22,9 @@ class FakeConnect {
   }
   hasStoredSession(): boolean {
     return FakeConnect.saved;
+  }
+  getConnectionURI(): Promise<string> {
+    return this.refusal ? Promise.reject(this.refusal) : Promise.resolve('a fresh code');
   }
   getStatus(): Status {
     return this.status;
@@ -50,12 +54,21 @@ async function openPage(saved: boolean) {
   return { page, library };
 }
 
+const onWindow = new Map<string, () => void>();
+
 describe('what a page knows about the wallet', () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
-      value: { location: { origin: 'https://explorer.example' } },
+      value: {
+        location: { origin: 'https://explorer.example' },
+        addEventListener: (event: string, listener: () => void) => onWindow.set(event, listener),
+      },
     });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'window');
+    onWindow.clear();
   });
 
   it('knows no wallet without a saved pairing', async () => {
@@ -88,6 +101,28 @@ describe('what a page knows about the wallet', () => {
   it('tells another tab from a silent wallet', async () => {
     const { page, library } = await openPage(true);
     library.tell('disconnect', 'disconnected', 'owned_by_another_tab');
+    expect(page.walletPresence()).toBe('elsewhere');
+  });
+
+  it('follows the other tab when that one ends its pairing', async () => {
+    const { page, library } = await openPage(true);
+    library.tell('disconnect', 'disconnected', 'owned_by_another_tab');
+    onWindow.get('storage')?.();
+    expect(page.walletPresence()).toBe('elsewhere');
+    FakeConnect.saved = false;
+    onWindow.get('storage')?.();
+    expect(page.walletPresence()).toBe('none');
+  });
+
+  it('gives a fresh pairing code, and none while another tab holds the pairing', async () => {
+    const { page, library } = await openPage(false);
+    const qrl = page.getQrlConnect();
+    await expect(page.freshPairingCode(qrl)).resolves.toBe('a fresh code');
+    library.refusal = new Error('offline');
+    await expect(page.freshPairingCode(qrl)).rejects.toThrow('offline');
+    expect(page.walletPresence()).toBe('none');
+    library.refusal = Object.assign(new Error('paired'), { code: 'owned_by_another_tab' });
+    await expect(page.freshPairingCode(qrl)).resolves.toBeNull();
     expect(page.walletPresence()).toBe('elsewhere');
   });
 

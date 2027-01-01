@@ -2,6 +2,7 @@
 
 import { QRLConnect, ConnectionStatus } from '@qrlwallet/connect';
 import type { QRLConnectProvider } from '@qrlwallet/connect';
+import { isRecord } from './guards';
 import { PAIRING_NAME } from './site';
 
 // Module-level singleton. The QRLConnect constructor announces itself via
@@ -63,6 +64,24 @@ function followWallet(qrl: QRLConnectProvider): void {
       setPresence(reason === 'owned_by_another_tab' ? 'elsewhere' : 'none');
     }
   });
+  // The other tab has ended the pairing, so the wallet is in use nowhere.
+  window.addEventListener('storage', () => {
+    if (presence === 'elsewhere' && !qrl.hasStoredSession()) setPresence('none');
+  });
+}
+
+/**
+ * A fresh pairing code, or null while another tab of this site holds the
+ * pairing. Only that tab may end it, so there is no code to show here.
+ */
+export async function freshPairingCode(qrl: QRLConnectProvider): Promise<string | null> {
+  try {
+    return await qrl.getConnectionURI();
+  } catch (error) {
+    if (!isRecord(error) || error.code !== 'owned_by_another_tab') throw error;
+    setPresence('elsewhere');
+    return null;
+  }
 }
 
 // Default relay URL: the same backend that hosts the dApp example consumes
