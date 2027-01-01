@@ -10,6 +10,46 @@ import { PAIRING_NAME } from './site';
 // through getQrlConnect().
 let instance: QRLConnectProvider | null = null;
 
+/**
+ * What this page knows about the wallet. A pairing that is saved in the browser
+ * says nothing about it: the wallet may have ended that pairing days ago, and
+ * nobody tells this browser. Only an answer on this page counts.
+ *
+ * - `none`: no saved pairing.
+ * - `looking`: there is one, and its wallet has not answered yet.
+ * - `away`: its wallet did not answer.
+ * - `elsewhere`: another tab of this site holds the pairing.
+ * - `here`: the wallet has answered on this page. When it falls silent after
+ *   that it is asleep (a phone app loses its connection in the background), and
+ *   the next request wakes it.
+ */
+export type WalletPresence = 'none' | 'looking' | 'away' | 'elsewhere' | 'here';
+
+let presence: WalletPresence = 'none';
+
+export function walletPresence(): WalletPresence {
+  return presence;
+}
+
+// Registered before any listener of a component, so a component that reads
+// walletPresence() in its own listener gets the new value.
+function followWallet(qrl: QRLConnectProvider): void {
+  presence = qrl.hasStoredSession() ? 'looking' : 'none';
+  qrl.on('connect', () => {
+    presence = 'here';
+  });
+  qrl.on('disconnect', () => {
+    // A reason can arrive late, when a new pairing has already begun.
+    if (qrl.getStatus() !== ConnectionStatus.DISCONNECTED) return;
+    const reason = qrl.getDisconnectReason();
+    if (reason === 'wallet_away') {
+      if (presence !== 'here') presence = 'away';
+    } else {
+      presence = reason === 'owned_by_another_tab' ? 'elsewhere' : 'none';
+    }
+  });
+}
+
 // Default relay URL: the same backend that hosts the dApp example consumes
 // the explorer's host as the relay endpoint, so anyone landing on
 // shorscan.com pairs against the same relay that powers qrlwallet.com.
@@ -42,6 +82,7 @@ export function getQrlConnect(): QRLConnectProvider {
     relayUrl: getRelayUrl(),
     autoReconnect: true,
   });
+  followWallet(instance);
   return instance;
 }
 
