@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import {
   getQrlConnect,
   walletPresence,
+  watchWalletPresence,
   ConnectionStatus,
   type QRLConnectProvider,
   type WalletPresence,
@@ -66,14 +67,9 @@ function initialAccount(): string | null {
   }
   return null;
 }
-function initialPresence(): WalletPresence {
-  if (typeof window === 'undefined') return 'none';
-  try {
-    getQrlConnect();
-    return walletPresence();
-  } catch {
-    return 'none';
-  }
+// The server knows no wallet, and the first render in the browser agrees with it.
+function serverPresence(): WalletPresence {
+  return 'none';
 }
 function initialStatus(): ConnectionStatus {
   if (typeof window === 'undefined') return ConnectionStatus.DISCONNECTED;
@@ -91,7 +87,7 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
   const [uri, setUri] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>(initialStatus);
   const [account, setAccount] = useState<string | null>(initialAccount);
-  const [presence, setPresence] = useState<WalletPresence>(initialPresence);
+  const presence = useSyncExternalStore(watchWalletPresence, walletPresence, serverPresence);
   const [error, setError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const providerRef = useRef<QRLConnectProvider | null>(null);
@@ -150,7 +146,6 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
       authorizationRef.current = authorization;
     };
     const onConnect = () => {
-      setPresence(walletPresence());
       setStatus(ConnectionStatus.CONNECTED);
       // The wallet of a saved pairing is back. It has given its account before,
       // and asking again would put the same question to the user once more.
@@ -178,10 +173,8 @@ export default function ConnectButton({ onAccount, onProvider }: ConnectButtonPr
     const onDisconnect = () => {
       // A reason can arrive late, when a new pairing has already begun.
       if (qrl.getStatus() !== ConnectionStatus.DISCONNECTED) return;
-      const now = walletPresence();
-      setPresence(now);
       // Asleep: the pairing is intact, and the next request wakes the wallet.
-      if (now === 'here') {
+      if (walletPresence() === 'here') {
         setStatus(ConnectionStatus.RECONNECTING);
         return;
       }
