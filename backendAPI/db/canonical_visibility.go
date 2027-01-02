@@ -150,6 +150,47 @@ func canonicalContractPipeline(filter interface{}) []bson.M {
 	return pipeline
 }
 
+// canonicalNetworkCountPipeline counts the rows of a whole companion collection
+// that canonicalCompanionPipeline admits. It runs on the blocks collection.
+//
+// That pipeline looks up one block per row, which is right for a page of rows
+// and takes seconds for all of them. Here the block heights, the heights that
+// are not complete, and the rows per height each come from one scan, and every
+// height is judged once: it counts when it has exactly one block and that block
+// is complete.
+//
+// The rows are read last, and a block gets its rows before it is marked complete,
+// so a block that is being added is counted whole or left out. The scans share no
+// snapshot: when a reorganization replaces a block between them, the total can
+// be off by that block's rows until the next count.
+func canonicalNetworkCountPipeline(companionCollection string) []bson.M {
+	return []bson.M{
+		{"$match": bson.M{"result.number": bson.M{"$type": "string"}}},
+		{"$project": bson.M{"_id": "$result.number", "blocks": bson.M{"$literal": 1}}},
+		{"$unionWith": bson.M{
+			"coll": blocksCollectionName(),
+			"pipeline": []bson.M{
+				{"$match": bson.M{"ingestionState": bson.M{"$ne": completedBlockIngestionState}}},
+				{"$project": bson.M{"_id": "$result.number", "unfinished": bson.M{"$literal": 1}}},
+			},
+		}},
+		{"$unionWith": bson.M{
+			"coll": companionCollection,
+			"pipeline": []bson.M{
+				{"$group": bson.M{"_id": "$blockNumber", "rows": bson.M{"$sum": 1}}},
+			},
+		}},
+		{"$group": bson.M{
+			"_id":        "$_id",
+			"blocks":     bson.M{"$sum": "$blocks"},
+			"unfinished": bson.M{"$sum": "$unfinished"},
+			"rows":       bson.M{"$sum": "$rows"},
+		}},
+		{"$match": bson.M{"blocks": 1, "unfinished": 0}},
+		{"$group": bson.M{"_id": nil, "total": bson.M{"$sum": "$rows"}}},
+	}
+}
+
 func aggregateCanonicalCount(
 	ctx context.Context,
 	collection *mongo.Collection,
@@ -158,7 +199,17 @@ func aggregateCanonicalCount(
 	countPipeline := make([]bson.M, 0, len(pipeline)+1)
 	countPipeline = append(countPipeline, pipeline...)
 	countPipeline = append(countPipeline, bson.M{"$count": "total"})
-	cursor, err := collection.Aggregate(ctx, countPipeline)
+	return aggregateTotal(ctx, collection, countPipeline)
+}
+
+// aggregateTotal runs a pipeline that ends in one document with a total. No
+// document means that nothing was counted.
+func aggregateTotal(
+	ctx context.Context,
+	collection *mongo.Collection,
+	pipeline []bson.M,
+) (int64, error) {
+	cursor, err := collection.Aggregate(ctx, pipeline)
 	if err != nil {
 		return 0, err
 	}

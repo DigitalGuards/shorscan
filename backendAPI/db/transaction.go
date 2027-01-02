@@ -279,10 +279,10 @@ func CountTransactionsNetwork() (int64, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	count, err := aggregateCanonicalCount(
+	count, err := aggregateTotal(
 		ctx,
-		configs.TransactionByAddressCollection,
-		canonicalCompanionPipeline(primitive.D{}),
+		configs.BlocksCollection,
+		canonicalNetworkCountPipeline(configs.TransactionByAddressCollection.Name()),
 	)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count transactions: %v", err)
