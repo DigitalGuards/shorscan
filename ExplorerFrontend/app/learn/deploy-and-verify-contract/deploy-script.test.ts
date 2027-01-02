@@ -13,10 +13,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createContext, runInContext } from 'node:vm';
 import * as web3Package from '@theqrl/web3';
-import { MLDSA87 } from '@theqrl/wallet.js';
+import { MLDSA87, toChecksumAddress } from '@theqrl/wallet.js';
 import { TransactionFactory } from '@theqrl/web3-qrl-accounts';
 import { CURRENT_EXPLORER_CHAIN_ID_HEX } from '../../lib/navigation';
-import { deployScript } from './deploy-script';
+import { compilerBuild, deployScript, installCommand } from './deploy-script';
 
 const PUBLIC_RPC = 'https://qrlwallet.com/api/qrl-rpc/rc1';
 const BASE_FEE = BigInt('100000000000');
@@ -45,7 +45,7 @@ function rpcRequests(body: string): { id: unknown; method: string; params: unkno
   });
 }
 
-async function startFakeNode(chainId: bigint): Promise<FakeNode> {
+async function startFakeNode(chainId: bigint, balance = '0xde0b6b3a7640000'): Promise<FakeNode> {
   const methods: string[] = [];
   const broadcasts: string[] = [];
   const receipts = new Map<string, unknown>();
@@ -55,6 +55,8 @@ async function startFakeNode(chainId: bigint): Promise<FakeNode> {
         return `0x${chainId.toString(16)}`;
       case 'net_version':
         return chainId.toString();
+      case 'qrl_getBalance':
+        return balance;
       case 'qrl_estimateGas':
         return `0x${ESTIMATED_GAS.toString(16)}`;
       case 'qrl_getTransactionCount':
@@ -157,8 +159,9 @@ async function runSample(script: string, url: string) {
   expect(script).toContain(PUBLIC_RPC);
   const logs: string[] = [];
   const errors: unknown[] = [];
+  const wallet = MLDSA87.newWallet();
   const sandboxProcess: { env: { MNEMONIC: string }; exitCode?: number } = {
-    env: { MNEMONIC: MLDSA87.newWallet().getMnemonic() },
+    env: { MNEMONIC: wallet.getMnemonic() },
   };
   const modules: Record<string, unknown> = {
     '@theqrl/web3': web3Package,
@@ -174,7 +177,9 @@ async function runSample(script: string, url: string) {
     },
   });
   await runInContext(script.replace(PUBLIC_RPC, url), context);
-  return { logs, errors, exitCode: sandboxProcess.exitCode };
+  // The spelling a wallet shows, with its capital letters.
+  const address = toChecksumAddress(wallet.getAddressStr());
+  return { logs, errors, exitCode: sandboxProcess.exitCode, address };
 }
 
 function explorerChainId(): bigint {
@@ -195,7 +200,10 @@ describe('deploy-and-verify tutorial script', () => {
       const run = await runSample(deployScript, node.url);
       expect(run.errors).toEqual([]);
       expect(run.exitCode).toBeUndefined();
-      expect(run.logs).toEqual([`Contract address: ${CREATED}`]);
+      expect(run.logs).toEqual([
+        `Deploying from: ${run.address}`,
+        `Contract address: ${CREATED}`,
+      ]);
       expect(node.broadcasts).toHaveLength(1);
       const signed = TransactionFactory.fromSerializedData(
         web3Package.utils.hexToBytes(node.broadcasts[0] ?? '0x')
@@ -216,6 +224,33 @@ describe('deploy-and-verify tutorial script', () => {
       await node.close();
     }
   }, 30000);
+
+  it('names its address and stops before signing when there is nothing at it', async () => {
+    const node = await startFakeNode(explorerChainId(), '0x0');
+    try {
+      const run = await runSample(deployScript, node.url);
+      expect(run.exitCode).toBe(1);
+      expect(run.logs).toEqual([`Deploying from: ${run.address}`]);
+      expect(run.errors.map(String)).toEqual(['Error: no test Quanta at this address']);
+      expect(node.broadcasts).toEqual([]);
+    } finally {
+      await node.close();
+    }
+  }, 30000);
+
+  it('installs exact versions and names the compiler build that belongs to them', () => {
+    const packages = [...installCommand.matchAll(/(@theqrl\/[a-z0-9.-]+)@(\S+)/g)];
+    expect(packages.map(([, name]) => name)).toEqual([
+      '@theqrl/hypc',
+      '@theqrl/web3',
+      '@theqrl/wallet.js',
+    ]);
+    for (const [, , version] of packages) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(installCommand).toContain('--save-exact');
+    // Without the date npm takes the newest packages below the named ones.
+    expect(installCommand).toMatch(/ --before=\d{4}-\d{2}-\d{2} /);
+    expect(compilerBuild).toMatch(new RegExp(`^${(packages[0]?.[2] ?? '').replaceAll('.', '\\.')}\\+commit\\.`));
+  });
 
   it('stops before signing on another chain', async () => {
     const node = await startFakeNode(BigInt(1337));

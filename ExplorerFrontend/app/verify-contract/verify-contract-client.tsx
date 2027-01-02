@@ -405,7 +405,7 @@ export default function VerifyContractClient(): JSX.Element {
         {compilerBuilds.length > 0 && (
           <Field
             label="Compiler"
-            hint="Pick the Hyperion build your contract was compiled with - the byte-match only succeeds against that exact build."
+            hint="Pick the Hyperion build your contract was compiled with - the byte-match only succeeds against that exact build. The npm package @theqrl/hypc and the Linux build of the same version give the same code."
           >
             {compilerBuilds.length === 1 ? (
               <div className="form-input font-mono text-xs break-all bg-transparent">
@@ -584,7 +584,7 @@ export default function VerifyContractClient(): JSX.Element {
             value={sourceCode}
             onChange={(e) => { setSourceCode(e.target.value); }}
             rows={14}
-            placeholder="// SPDX-License-Identifier: MIT&#10;pragma hyperion ^0.0.2;&#10;contract MyContract { … }"
+            placeholder="// SPDX-License-Identifier: MIT&#10;pragma hyperion ^0.4.0;&#10;contract MyContract { … }"
             className="form-input font-mono text-xs"
           />
         </Field>
@@ -597,7 +597,7 @@ export default function VerifyContractClient(): JSX.Element {
             value={importsText}
             onChange={(e) => { setImportsText(e.target.value); }}
             rows={6}
-            placeholder='{"Context.hyp": "// SPDX-License-Identifier: MIT&#10;pragma hyperion ^0.0.2;&#10;abstract contract Context { … }"}'
+            placeholder='{"Context.hyp": "// SPDX-License-Identifier: MIT&#10;pragma hyperion ^0.4.0;&#10;abstract contract Context { … }"}'
             className="form-input font-mono text-xs"
           />
         </Field>
