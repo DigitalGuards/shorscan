@@ -15,6 +15,14 @@ func addressOrFilter(address string) bson.M {
 	}}
 }
 
+// newestFirst is the order of a paged list: by field, newest first. Rows of one
+// block share that value, so the row's own ID decides between them. Without it
+// the database may order them differently for every page, and a page then
+// repeats some rows while others are on no page at all.
+func newestFirst(field string) bson.D {
+	return bson.D{{Key: field, Value: -1}, {Key: "_id", Value: -1}}
+}
+
 const maxPaginationPage = 10000
 
 // clampPage normalizes 1-based pagination arguments: page floors at 1 and caps

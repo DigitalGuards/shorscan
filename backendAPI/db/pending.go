@@ -32,7 +32,7 @@ func GetPendingTransactions(page, limit int) (*models.PaginatedPendingTransactio
 
 	// Get paginated transactions
 	opts := options.Find().
-		SetSort(bson.M{"createdAt": -1}).
+		SetSort(newestFirst("createdAt")).
 		SetSkip(skip).
 		SetLimit(int64(limit))
 
