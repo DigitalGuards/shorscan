@@ -136,7 +136,7 @@ export const learnArticles: LearnArticleMeta[] = [
       `Compile with Hyperion, deploy to the QRL 2.0 testnet, and publish verified source code on ${SITE_NAME}.`,
     category: 'tutorials',
     order: 2,
-    updated: '2026-11-03',
+    updated: '2027-01-02',
     readingMinutes: 8,
   },
 ];
