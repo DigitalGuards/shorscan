@@ -114,7 +114,7 @@ func ReturnAllInternalTransactionsByAddress(address string, page, limit int) ([]
 
 	pipeline := canonicalCompanionPipeline(filter)
 	pipeline = append(pipeline,
-		bson.M{"$sort": primitive.D{{Key: "blockTimestamp", Value: -1}}},
+		bson.M{"$sort": newestFirst("blockTimestamp")},
 		bson.M{"$skip": int64(page-1) * int64(limit)},
 		bson.M{"$limit": int64(limit)},
 		bson.M{"$project": projection},
@@ -175,7 +175,7 @@ func ReturnAllTransactionsByAddress(address string, page, limit int) ([]models.T
 
 	pipeline := canonicalCompanionPipeline(filter)
 	pipeline = append(pipeline,
-		bson.M{"$sort": primitive.D{{Key: "timeStamp", Value: -1}}},
+		bson.M{"$sort": newestFirst("timeStamp")},
 		bson.M{"$skip": int64(page-1) * int64(limit)},
 		bson.M{"$limit": int64(limit)},
 		bson.M{"$project": projection},
@@ -725,7 +725,7 @@ func ReturnNonZeroTransactions(address string, page, limit int) ([]models.Transa
 	}
 
 	pipeline := canonicalCompanionPipeline(filter)
-	pipeline = append(pipeline, bson.M{"$sort": primitive.D{{Key: "timeStamp", Value: -1}}})
+	pipeline = append(pipeline, bson.M{"$sort": newestFirst("timeStamp")})
 
 	// Apply pagination after the canonical fence so pending rows cannot create
 	// short or shifting pages.

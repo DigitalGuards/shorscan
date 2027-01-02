@@ -225,7 +225,11 @@ func GetTokenHolders(contractAddress, tokenID string, page, limit int) ([]models
 					"balanceLen": bson.M{"$strLenCP": bson.M{"$ifNull": []interface{}{"$balance", ""}}},
 				},
 			},
-			bson.M{"$sort": bson.D{{Key: "balanceLen", Value: -1}, {Key: "balance", Value: -1}}},
+			// Many holders can have the same balance: their address decides, so
+			// that each of them is on exactly one page.
+			bson.M{"$sort": bson.D{
+				{Key: "balanceLen", Value: -1}, {Key: "balance", Value: -1}, {Key: "holderAddress", Value: 1},
+			}},
 			bson.M{"$skip": skip},
 			bson.M{"$limit": lim},
 			bson.M{"$project": bson.M{"balanceLen": 0}},
@@ -301,7 +305,7 @@ func GetTokenHolders(contractAddress, tokenID string, page, limit int) ([]models
 				"balanceDecimal":  1,
 			},
 		},
-		bson.M{"$sort": bson.M{"balanceDecimal": -1}},
+		bson.M{"$sort": bson.D{{Key: "balanceDecimal", Value: -1}, {Key: "holderAddress", Value: 1}}},
 		bson.M{"$skip": skip},
 		bson.M{"$limit": lim},
 	)
@@ -497,7 +501,7 @@ func GetTokenTransfers(contractAddress string, page, limit int) ([]models.TokenT
 	// so ordering is true chain order rather than lexicographic.
 	pipeline := canonicalTokenCompanionPipeline(contractFilter)
 	pipeline = append(pipeline,
-		bson.M{"$sort": bson.D{{Key: "blockNumberInt", Value: -1}}},
+		bson.M{"$sort": newestFirst("blockNumberInt")},
 		bson.M{"$skip": safeSkip0Based(page, limit)},
 		bson.M{"$limit": int64(limit)},
 	)
@@ -566,7 +570,7 @@ func GetTokenTransfersByAddress(address string, page, limit int) ([]models.Token
 
 	pipeline := canonicalTokenCompanionPipeline(filter)
 	pipeline = append(pipeline,
-		bson.M{"$sort": bson.D{{Key: "blockNumberInt", Value: -1}}},
+		bson.M{"$sort": newestFirst("blockNumberInt")},
 		bson.M{"$skip": safeSkip0Based(page, limit)},
 		bson.M{"$limit": int64(limit)},
 	)
