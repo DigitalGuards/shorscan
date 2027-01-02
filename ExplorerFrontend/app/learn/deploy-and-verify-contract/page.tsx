@@ -104,9 +104,10 @@ export default function Page(): JSX.Element {
         </p>
         <CodeBlock code={installCommand} language="bash" />
         <p>
-          Keep the version numbers. With these versions the deploy script makes the same address
-          from your 34 words as your wallet shows. Other versions can make a different address,
-          and the script then finds no test Quanta there.
+          Keep the version numbers and the date. The date holds the packages that come along at
+          matching versions too. With these versions the deploy script makes the same address from
+          your 34 words as your wallet shows. Other versions can make a different address, and the
+          script then finds no test Quanta there.
         </p>
       </LearnSection>
 

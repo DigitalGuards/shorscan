@@ -247,6 +247,8 @@ describe('deploy-and-verify tutorial script', () => {
     ]);
     for (const [, , version] of packages) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(installCommand).toContain('--save-exact');
+    // Without the date npm takes the newest packages below the named ones.
+    expect(installCommand).toMatch(/ --before=\d{4}-\d{2}-\d{2} /);
     expect(compilerBuild).toMatch(new RegExp(`^${(packages[0]?.[2] ?? '').replaceAll('.', '\\.')}\\+commit\\.`));
   });
 
