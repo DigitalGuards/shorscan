@@ -1,3 +1,12 @@
+// The commands that set up the tutorial's folder. The versions are exact: with
+// them the deploy script makes the same address from a mnemonic as the wallets.
+// Before changing one, follow the whole page once in an empty folder.
+export const installCommand = `npm init -y
+npm install --save-exact @theqrl/hypc@0.4.0 @theqrl/web3@6.1.1 @theqrl/wallet.js@6.4.2`;
+
+// The build on the verify form that belongs to the @theqrl/hypc version above.
+export const compilerBuild = '0.4.0+commit.52ac0409.Linux.g++';
+
 // The tutorial's deploy script, shown on the page as written. A test runs it
 // against a fake node with the installed @theqrl/web3.
 export const deployScript = `const { Web3 } = require('@theqrl/web3');
@@ -17,6 +26,11 @@ web3.qrl.wallet.add(hexseed);
 async function main() {
   const chainId = BigInt(await web3.qrl.getChainId());
   if (chainId !== 32382n) throw new Error('unexpected chain: ' + chainId);
+
+  // This has to be the address your wallet shows for the same words.
+  console.log('Deploying from:', acc.address);
+  const balance = BigInt(await web3.qrl.getBalance(acc.address));
+  if (balance === 0n) throw new Error('no test Quanta at this address');
 
   const deploy = new web3.qrl.Contract(abi)
     .deploy({ data: bytecode, arguments: [] });

@@ -10,7 +10,7 @@ import LearnArticle, {
   CodeBlock,
   LearnFAQ,
 } from '../components/LearnArticle';
-import { deployScript } from './deploy-script';
+import { compilerBuild, deployScript, installCommand } from './deploy-script';
 
 export const metadata: Metadata = learnMetadata('deploy-and-verify-contract');
 
@@ -65,8 +65,9 @@ export default function Page(): JSX.Element {
         <a href="/learn/what-is-qrl-2">What is QRL 2.0?</a>.
       </p>
       <p>
-        You need Node.js, a funded testnet account, and about twenty minutes. If your goal is a
-        standard token without writing contract code, the wallet has a one-click path: see{' '}
+        You need Node.js 22.12 or newer, a funded testnet account, and about twenty minutes. If
+        your goal is a standard token without writing contract code, the wallet has a one-click
+        path: see{' '}
         <a href="/learn/launch-a-qrc20">Launch a QRC20 token</a>.
       </p>
 
@@ -96,6 +97,19 @@ export default function Page(): JSX.Element {
         </p>
       </LearnSection>
 
+      <LearnSection id="set-up-the-project" title="Set up the project">
+        <p>
+          Make an empty folder, open a terminal in it, and install the compiler, the web3
+          library, and the wallet library in exactly these versions:
+        </p>
+        <CodeBlock code={installCommand} language="bash" />
+        <p>
+          Keep the version numbers. With these versions the deploy script makes the same address
+          from your 34 words as your wallet shows. Other versions can make a different address,
+          and the script then finds no test Quanta there.
+        </p>
+      </LearnSection>
+
       <LearnSection id="write-a-simple-contract" title="Write a simple contract">
         <p>
           Save the following as <code>Counter.hyp</code>. It stores one number, exposes a
@@ -115,7 +129,8 @@ export default function Page(): JSX.Element {
           <code>hypc</code> accepts the standard JSON input format: a <code>language</code>{' '}
           field set to <code>Hyperion</code>, a <code>sources</code> map keyed by filename, and
           a <code>settings</code> block for the optimizer and output selection. This script
-          compiles the contract and writes the ABI and bytecode to a JSON artifact:
+          compiles the contract and writes the ABI and bytecode to a JSON artifact. Save it as{' '}
+          <code>compile.js</code> and run <code>node compile.js</code>:
         </p>
         <CodeBlock code={compileScript} language="javascript" />
         <p>
@@ -140,9 +155,12 @@ export default function Page(): JSX.Element {
         </p>
         <CodeBlock code={deployScript} language="javascript" />
         <p>
-          Run it with <code>MNEMONIC</code> set in your environment. On success it prints the
-          new Q-prefixed contract address. Paste that address into the {SITE_NAME} search bar to
-          see the creation transaction, or open the deployment hash directly;{' '}
+          Save it as <code>deploy.js</code> and run <code>node deploy.js</code> with{' '}
+          <code>MNEMONIC</code> set in your environment. It first prints the address it deploys
+          from. Compare it with the address in your wallet; the script stops when there is no
+          test Quanta at that address. On success it prints the new Q-prefixed contract address.
+          Paste that address into the {SITE_NAME} search bar to see the creation transaction, or
+          open the deployment hash directly;{' '}
           <a href="/learn/read-a-transaction">How to read a transaction</a> explains every
           field, and <Link href="/gas">the gas page</Link> shows current prices. Your contract also
           appears in the <Link href="/contracts">contracts list</Link>.
@@ -166,9 +184,11 @@ export default function Page(): JSX.Element {
           </Step>
           <Step title="Pick the compiler build">
             <p>
-              Choose the exact Hyperion build your contract was compiled with. The byte-match
-              only succeeds against that build, so a version mismatch is the most common cause
-              of a failed verification.
+              Choose the exact Hyperion build your contract was compiled with. For the version
+              installed on this page that is <code>{compilerBuild}</code>: the npm package and
+              the Linux build of one version give the same code. The byte-match only succeeds
+              against that build, so a version mismatch is the most common cause of a failed
+              verification.
             </p>
           </Step>
           <Step title="Fill in address, name, and settings">
