@@ -159,9 +159,10 @@ func canonicalContractPipeline(filter interface{}) []bson.M {
 // height is judged once: it counts when it has exactly one block and that block
 // is complete.
 //
-// The rows are read last. A block that was complete when its height was judged
-// has all its rows by then, so a block that is being written is never counted
-// in part.
+// The rows are read last, and a block gets its rows before it is marked complete,
+// so a block that is being added is counted whole or left out. The scans share no
+// snapshot: when a reorganization replaces a block between them, the total can
+// be off by that block's rows until the next count.
 func canonicalNetworkCountPipeline(companionCollection string) []bson.M {
 	return []bson.M{
 		{"$match": bson.M{"result.number": bson.M{"$type": "string"}}},
