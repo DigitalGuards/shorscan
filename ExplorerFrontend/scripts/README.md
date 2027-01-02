@@ -36,7 +36,7 @@ A Next.js rewrite in `next.config.js` maps `/dapp-example` (no trailing slash) t
 | Variable              | Default                                                       | Purpose                                    |
 | --------------------- | ------------------------------------------------------------- | ------------------------------------------ |
 | `QRL_CONNECT_REPO`    | `https://github.com/DigitalGuards/myqrlwallet-connect.git`    | Alternate remote.                          |
-| `QRL_CONNECT_REF`     | `example-rc1-20261227`                                        | Branch or tag to clone. The default is the hosted example for the QRL v2.0 RC1 Testnet (chain 32382): 64-byte QIP-55 addresses and 64-byte transaction hashes. |
+| `QRL_CONNECT_REF`     | `example-rc1-20270102`                                        | Branch or tag to clone. The default is the hosted example for the QRL v2.0 RC1 Testnet (chain 32382): 64-byte QIP-55 addresses and 64-byte transaction hashes. |
 | `QRL_CONNECT_LOCAL`   | _(unset)_                                                     | Absolute path to a local connect checkout. Rsyncs instead of cloning, useful when developing against uncommitted SDK changes. |
 | `SKIP_DAPP_EXAMPLE`   | `0`                                                           | Set to `1` to bypass entirely (fast local builds). |
 
